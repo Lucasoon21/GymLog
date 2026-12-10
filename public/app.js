@@ -238,15 +238,16 @@ function toggleSet(key,index) {
   const best = personalBest(state.history,exerciseId);
   const liveBest = Math.max(0,...state.active.exercises.filter(row => row.id === exerciseId)
     .flatMap(row => row.sets.filter(set => set.done).map(set => set.kg)));
+  const startRest = done && state.settings.autoRest && state.active.rest > 0;
   if (commit(data => {
     const active = data.active;
     active.exercises.find(row => row.key === key).sets[index] = { ...current,done };
+    if (startRest) active.restUntil = Date.now() + active.rest*1000;
     if (done) {
-      if (data.settings.autoRest && active.rest > 0) active.restUntil = Date.now() + active.rest*1000;
       data.recent = [exerciseId,...data.recent.filter(id => id !== exerciseId)].slice(0,24);
     }
   })) {
-    restSeen = state.active.restUntil;
+    if (startRest) restSeen = state.active.restUntil;
     unlockSound();
     render();
     if (done && best > 0 && current.kg > Math.max(best,liveBest)) {

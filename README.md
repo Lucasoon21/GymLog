@@ -23,6 +23,8 @@ Alternatywnie wystarczy uruchomić `node server.mjs`. Port możesz zmienić zmie
 
 Bieżąca sesja zapisuje się po każdej edycji. Możesz wyjść na ekran startowy, zamknąć kartę i wrócić do treningu w tej samej przeglądarce. **Zakończ** zapisuje wyłącznie zaliczone serie. Możesz też powtórzyć sesję z wartościami z historii albo skopiować jej układ do planu.
 
+Jeśli w Profilu włączysz automatyczny minutnik, odliczanie rozpocznie się po zaliczeniu serii. Cofnięcie zaliczenia pozostawia bieżące odliczanie i nie ponawia alertu o zakończonej przerwie.
+
 Katalog zawiera 24 ćwiczenia z krótkimi opisami lub instrukcjami techniki. Osiem ćwiczeń z gotowych planów ma mapy mięśni i animowane schematy. W bibliotece możesz dodać własne pozycje i korzystać z filtrów, ulubionych oraz ostatnio używanych ćwiczeń.
 
 ## Harmonogram i cele planu
