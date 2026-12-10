@@ -351,10 +351,10 @@ function editHistory(id, date = dateInput(Date.now()), plan = null) {
   draft.date = existing ? dateInput(existing.endedAt) : date;
   ui.historyDraft = draft;
   ui.historyBaseline = JSON.stringify(draft);
-  show('history-edit',ui.page === 'schedule',{ selectedSession:id });
+  show('history-edit',ui.page === 'schedule' || ui.page === 'summary',{ selectedSession:id });
 }
 
-function leaveHistoryEditor(page) {
+function leaveHistoryEditor(page = ui.stack.length ? null : 'history') {
   const leave = () => {
     ui.historyDraft = null;
     ui.historyBaseline = null;
@@ -388,10 +388,15 @@ function saveHistoryDraft() {
   })) {
     ui.historyDraft = null;
     ui.historyBaseline = null;
-    if (ui.stack.at(-1)?.page === 'schedule') back();
+    if (ui.stack.length) back();
     else show('summary',false,{ selectedSession:session.id });
     notify('Trening zapisany');
   }
+}
+
+function leaveSummary() {
+  if (ui.stack.at(-1)?.page === 'schedule') back();
+  else show('history');
 }
 
 async function importData(file) {
@@ -541,8 +546,7 @@ const actions = {
     const selectedDate = dateInput(date.getTime());
     if (selectedDate <= dateInput(Date.now())) editHistory(null,selectedDate,plan);
   },
-  'close-history-edit': () => leaveHistoryEditor(ui.stack.at(-1)?.page === 'schedule' ? null :
-    ui.selectedSession ? 'summary' : 'history'),
+  'close-history-edit': leaveHistoryEditor,
   'history-use-plan': () => {
     const draft = ui.historyDraft;
     if (!draft || draft.exercises.length) return;
@@ -575,9 +579,9 @@ const actions = {
       'GymLog-treningi-' + dateInput(Date.now()) + '.csv');
   },
   summary: id => show('summary',ui.page === 'schedule',{ selectedSession:id }),
-  'summary-back': () => ui.stack.at(-1)?.page === 'schedule' ? back() : show('history'),
+  'summary-back': leaveSummary,
   'delete-history': id => confirm('Usunąć trening z historii?','Rekordy i wykresy zostaną przeliczone.','Usuń trening',() => {
-    if (commit(data => { data.history = data.history.filter(item => item.id !== id); })) show('history');
+    if (commit(data => { data.history = data.history.filter(item => item.id !== id); })) leaveSummary();
   }),
   exercise: (id,tab) => show('exercise',true,{
     exerciseId:id,detailTab:tab,metric:'weight',trendSession:null,trendPage:0
