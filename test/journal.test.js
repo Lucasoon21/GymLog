@@ -3,6 +3,7 @@ import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
 import { blankState, newSession, parseBackup } from '../public/domain.js';
 import { dateInput, editedWorkout, historyCsv, historyMatches } from '../public/journal.js';
+import { historyResults } from '../public/view.js';
 
 const now = new Date(2026,11,10,12).getTime();
 function workoutDraft() {
@@ -52,4 +53,20 @@ test('CSV preserves Polish decimals and multiline notes and escapes spreadsheet 
   assert.match(csv,/"'=1\+1"/);
   assert.match(csv,/"72,5";"8";"580"/);
   assert.match(csv,/"średni ciężar; ""OK""\nseria 1"/);
+});
+
+test('history renders 25 matching workouts per page and CSV includes every match', () => {
+  const workout = editedWorkout(workoutDraft(),now);
+  const history = Array.from({ length:27 },(_,index) => ({
+    ...workout,id:'workout-' + index,name:index === 26 ? 'Trening dowolny' : 'Trening siłowy',
+    endedAt:workout.endedAt-index
+  }));
+  const matches = historyMatches(history,builtIn,'silowy',0,now);
+  const first = historyResults(matches,0);
+  const last = historyResults(matches,3);
+  assert.equal(first.match(/data-action="summary"/g).length,25);
+  assert.match(first,/1–25 z 26 treningów/);
+  assert.equal(last.match(/data-action="summary"/g).length,1);
+  assert.match(last,/26–26 z 26 treningów/);
+  assert.equal(historyCsv(matches,builtIn).split('\r\n').filter(Boolean).length,27);
 });

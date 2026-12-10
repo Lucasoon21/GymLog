@@ -26,7 +26,7 @@ try {
 const ui = {
   page: state.active ? 'workout' : 'home', stack: [], draft: null, baseline: null,
   editing: false, query: '', group: '', filter: 'all', searchTarget: null,
-  historyQuery: '', historyDays: 0, weekOffset: 0, scheduleDay: 0, historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
+  historyQuery: '', historyDays: 0, historyPage: 0, weekOffset: 0, scheduleDay: 0, historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
   metric: 'weight', trendPage: 0, trendSession: null, selectedSession: null, install: null
 };
 let toastTimeout;
@@ -340,7 +340,7 @@ function matchedHistory() {
 }
 
 function redrawHistory() {
-  root.querySelector('#history-results').innerHTML = historyResults(matchedHistory());
+  root.querySelector('#history-results').innerHTML = historyResults(matchedHistory(),ui.historyPage);
 }
 
 function editHistory(id, date = dateInput(Date.now()), plan = null) {
@@ -554,7 +554,12 @@ const actions = {
     ui.historyDraft.exercises = ui.historyDraft.exercises.filter(row => row.key !== key);
     render();
   },
-  'history-reset': () => { ui.historyQuery = ''; ui.historyDays = 0; render(); },
+  'history-reset': () => { ui.historyQuery = ''; ui.historyDays = 0; ui.historyPage = 0; render(); },
+  'history-page': page => {
+    ui.historyPage = page;
+    redrawHistory();
+    root.querySelector('#history-count')?.focus();
+  },
   'history-export': () => {
     const matches = matchedHistory();
     if (matches.length) downloadFile(historyCsv(matches,catalog()),'text/csv;charset=utf-8',
@@ -624,6 +629,7 @@ document.addEventListener('input',event => {
     root.querySelector('#search-results').innerHTML = searchResults(state,ui,catalog());
   } else if (el.id === 'history-query') {
     ui.historyQuery = el.value;
+    ui.historyPage = 0;
     redrawHistory();
   } else if (ui.historyDraft && el.form?.id === 'history-edit-form') {
     if (el.dataset.historySet) {
@@ -672,6 +678,7 @@ document.addEventListener('change',event => {
     if (saved) notify('Harmonogram zapisany');
   } else if (el.id === 'history-days') {
     ui.historyDays = Number(el.value);
+    ui.historyPage = 0;
     redrawHistory();
   } else if (el.id === 'history-plan' && ui.historyDraft) {
     ui.historyDraft.planId = el.value || null;

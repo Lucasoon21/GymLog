@@ -295,15 +295,25 @@ function history(state, ui, catalog) {
     esc(ui.historyQuery) + '"></label><label class="sr-only" for="history-days">Okres</label><select id="history-days">' +
     historyPeriods.map(([days,label]) => '<option value="' + days + '"' +
       (ui.historyDays === days ? ' selected' : '') + '>' + label + '</option>').join('') +
-    '</select></div><div class="after" id="history-results">' + historyResults(found) + '</div>' :
+    '</select></div><div class="after" id="history-results">' + historyResults(found,ui.historyPage) + '</div>' :
     empty('history','Brak zapisanych treningów','Zapisz bieżący trening albo uzupełnij wcześniejszą sesję.',
     button('Rozpocznij trening','go',['plans'],'secondary','play')));
 }
-export function historyResults(items) {
-  return items.length ? '<div class="spread result-header"><p aria-live="polite">Liczba treningów: ' + items.length +
-    '</p>' + button('Eksportuj wyniki CSV','history-export',[],'secondary') +
-    '</div><div class="card rows">' + items.map(workoutRow).join('') + '</div>' :
-    empty('search','Nie znaleziono treningu','Zmień zapytanie lub okres.',button('Wyczyść filtry','history-reset'));
+export function historyResults(items, requestedPage = 0) {
+  if (!items.length) return empty('search','Nie znaleziono treningu','Zmień zapytanie lub okres.',
+    button('Wyczyść filtry','history-reset'));
+  const size = 25;
+  const last = Math.ceil(items.length / size) - 1;
+  const page = Math.max(0,Math.min(requestedPage,last));
+  const start = page * size;
+  const end = Math.min(start + size,items.length);
+  const count = last ? (start + 1) + '–' + end + ' z ' + items.length + ' treningów' : 'Liczba treningów: ' + items.length;
+  return '<div class="spread wrap result-header"><div class="actions">' +
+    (last ? iconButton('Nowsze treningi','back','history-page',[page-1],page === 0) : '') +
+    '<p id="history-count" tabindex="-1" aria-live="polite">' + count + '</p>' +
+    (last ? iconButton('Starsze treningi','arrow','history-page',[page+1],page === last) : '') +
+    '</div>' + button('Eksportuj wyniki CSV','history-export',[],'secondary') +
+    '</div><div class="card rows">' + items.slice(start,end).map(workoutRow).join('') + '</div>';
 }
 
 function historyEditor(state, ui, find) {
