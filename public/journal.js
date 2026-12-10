@@ -1,4 +1,8 @@
-import { dayKey, MAX_REPS, MAX_WEIGHT, normalize, number, snapshot } from './domain.js';
+import { dayKey, MAX_REPS, MAX_WEIGHT, normalize, number, snapshot, uid } from './domain.js';
+
+export function historyExercise(id, count) {
+  return { id,key:uid(),sets:Array.from({ length:count },() => ({ kg:null,reps:null,done:true })) };
+}
 
 export function dateInput(timestamp) {
   const [year, month, day] = dayKey(timestamp).split('-');

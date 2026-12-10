@@ -319,6 +319,7 @@ export function historyResults(items, requestedPage = 0) {
 function historyEditor(state, ui, find) {
   const draft = ui.historyDraft;
   const title = ui.selectedSession ? 'Edytuj trening' : 'Dodaj trening z datą';
+  const canUsePlan = state.plans.some(plan => plan.id === draft.planId && plan.items.length);
   const plans = state.plans.map(plan => ({ id:plan.id,name:plan.name }));
   const originalPlanId = state.history.find(session => session.id === ui.selectedSession)?.planId;
   if (originalPlanId && !plans.some(plan => plan.id === originalPlanId)) {
@@ -350,7 +351,8 @@ function historyEditor(state, ui, find) {
             iconButton('Usuń serię ' + (index+1),'close','history-remove-set',[row.key,index],row.sets.length === 1) + '</div>';
         }).join('') + '</div>' + (row.sets.length < MAX_SETS ?
         button('Dodaj serię','history-add-set',[row.key],'quiet','plus') : '') + '</article>';
-    }).join('') : empty('logo','Brak ćwiczeń','Dodaj ćwiczenie i uzupełnij wykonane serie.')) +
+    }).join('') : empty('logo','Brak ćwiczeń','Dodaj ćwiczenie i uzupełnij wykonane serie.',
+      canUsePlan ? button('Wczytaj ćwiczenia z planu','history-use-plan',[],'secondary','plan') : '')) +
     '<div class="card form-grid"><label>Notatka<textarea name="notes" rows="3" maxlength="1000">' +
     esc(draft.notes) + '</textarea></label></div><button class="btn primary" type="submit">' + ic('check') +
     'Zapisz trening</button></form>';

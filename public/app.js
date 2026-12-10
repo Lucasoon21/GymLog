@@ -7,7 +7,7 @@ import {
   action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
 } from './view.js';
 
-import { dateInput, editedWorkout, historyCsv, historyMatches, parseSetValue } from './journal.js';
+import { dateInput, editedWorkout, historyCsv, historyExercise, historyMatches, parseSetValue } from './journal.js';
 
 const root = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -190,9 +190,7 @@ function pick(exerciseId,count) {
   if (ui.searchTarget === 'plan' && ui.draft) {
     ui.draft.items.push({ id:exerciseId, count, key:uid() });
   } else if (ui.searchTarget === 'history' && ui.historyDraft) {
-    ui.historyDraft.exercises.push({
-      id:exerciseId,key:uid(),sets:Array.from({ length:count },() => ({ kg:null,reps:null,done:true }))
-    });
+    ui.historyDraft.exercises.push(historyExercise(exerciseId,count));
   } else if (ui.searchTarget === 'workout' && state.active) {
     const exercise = newExercise(state.history,exerciseId,count);
     if (!commit(data => {
@@ -545,6 +543,16 @@ const actions = {
   },
   'close-history-edit': () => leaveHistoryEditor(ui.stack.at(-1)?.page === 'schedule' ? null :
     ui.selectedSession ? 'summary' : 'history'),
+  'history-use-plan': () => {
+    const draft = ui.historyDraft;
+    if (!draft || draft.exercises.length) return;
+    const plan = state.plans.find(item => item.id === draft.planId);
+    if (!plan?.items.length) return;
+    draft.exercises = plan.items.map(item => historyExercise(item.id,item.count));
+    if (!draft.name.trim()) draft.name = plan.name;
+    render();
+    root.querySelector('[data-history-set="kg"]')?.focus();
+  },
   'history-add-set': key => changeHistoryRow(key,row => {
     if (row.sets.length < MAX_SETS) row.sets.push({ ...row.sets.at(-1) });
   }),
@@ -683,6 +691,10 @@ document.addEventListener('change',event => {
     redrawHistory();
   } else if (el.id === 'history-plan' && ui.historyDraft) {
     ui.historyDraft.planId = el.value || null;
+    if (!ui.historyDraft.exercises.length) {
+      render();
+      root.querySelector('#history-plan')?.focus();
+    }
   } else if (el.id === 'import-file') {
     void importData(el.files[0]);
     el.value = '';
