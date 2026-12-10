@@ -38,6 +38,7 @@ W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórze�
 - Otwórz zapis i wybierz **Edytuj trening**, aby poprawić datę, nazwę, powiązany plan, notatkę, ćwiczenia lub serie. Po zapisie statystyki, wykresy i harmonogram uwzględnią nowe dane.
 - W historii możesz filtrować po nazwie treningu, ćwiczeniu i okresie. Lista pokazuje do 25 treningów na stronie. Strzałki prowadzą do nowszych i starszych wyników. **Eksportuj wyniki CSV** pobiera serie ze wszystkich treningów pasujących do filtrów. Do przywracania danych użyj kopii JSON.
 - W szczegółach ćwiczenia starsze wyniki znajdziesz pod strzałkami przy wykresie, gdy ćwiczenie ma ponad 12 zapisanych sesji.
+- W widoku **Progres** liczba sesji, ostatnia data i rekord dla każdego ćwiczenia są obliczane w jednym przebiegu historii. Kilka bloków tego samego ćwiczenia w treningu liczy się jako jedna sesja.
 
 ## Dane i instalacja
 

@@ -1,5 +1,5 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
-import { currentWeek, dayKey, exerciseHistory, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats } from './domain.js';
+import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats } from './domain.js';
 
 import { dateInput, historyMatches } from './journal.js';
 
@@ -378,15 +378,20 @@ function seriesList(sets) {
 }
 
 function weeklyChart(history) {
+  const now = new Date();
+  const byDay = new Map();
   const periods = Array.from({length:6}, (_, i) => {
-    const day = new Date();
+    const day = new Date(now);
     day.setDate(day.getDate() - (5-i)*7);
     const week = currentWeek(day.getTime());
-    const keys = new Set(week.map(date => dayKey(date.getTime())));
-    const value = history.filter(session => keys.has(dayKey(session.endedAt)))
-      .reduce((acc, session) => acc + sessionStats(session).volume,0);
-    return { label:shortDate.format(week[0]),value };
+    const period = { label:shortDate.format(week[0]),value:0 };
+    for (const date of week) byDay.set(dayKey(date.getTime()),period);
+    return period;
   });
+  for (const session of history) {
+    const period = byDay.get(dayKey(session.endedAt));
+    if (period) period.value += sessionStats(session).volume;
+  }
   const max = Math.max(1,...periods.map(period => period.value));
   return '<div class="card volume-chart"><div class="bars">' + periods.map(period => '<div class="bar-item"><strong>' +
     fmt(period.value) + '</strong><div><span style="height:' + (period.value / max * 100) + '%"></span></div><small>' +
@@ -394,21 +399,22 @@ function weeklyChart(history) {
 }
 
 function progress(state, catalog) {
-  const rows = state.history.length ? sorted(catalog).map(exercise => ({
-    exercise, entries: exerciseHistory(state.history, exercise.id)
-  })).filter(item => item.entries.length) : [];
+  const summaries = exerciseSummaries(state.history);
+  const rows = summaries.size ? sorted(catalog.filter(exercise => summaries.has(exercise.id))) : [];
   return heading('Progres','Sprawdź ciężar, rekordy i objętość.') +
     (state.history.length ? section('Objętość w tygodniach (kg)') + weeklyChart(state.history) : '') +
     section('Ćwiczenia i rekordy',button('Biblioteka','browse',[],'quiet','search')) +
     (!rows.length ? empty('trophy','Jeszcze nie ma wyników','Po pierwszym treningu zobaczysz tu ćwiczenia i ich rekordy.') :
-      '<div class="card rows">' + rows.map(({exercise,entries}) => '<button class="row" type="button" ' +
-      action('exercise',exercise.id,'trend') + '>' + square('trophy') + '<span class="grow"><strong>' + esc(exercise.name) +
-      '</strong><small>' + entries.length + ' sesji · ostatnio ' + shortDate.format(entries.at(-1).end) +
-      '</small></span><span class="row-value">' + fmt(Math.max(...entries.map(entry => entry.peak))) +
-      ' kg</span>' + ic('arrow') + '</button>').join('') + '</div>') +
+      '<div class="card rows">' + rows.map(exercise => {
+        const { count,latest,best } = summaries.get(exercise.id);
+        return '<button class="row" type="button" ' + action('exercise',exercise.id,'trend') + '>' +
+          square('trophy') + '<span class="grow"><strong>' + esc(exercise.name) +
+          '</strong><small>' + count + ' sesji · ostatnio ' + shortDate.format(latest) +
+          '</small></span><span class="row-value">' + fmt(best) + ' kg</span>' + ic('arrow') + '</button>';
+      }).join('') + '</div>') +
     (state.goals.length ? section('Cele obciążenia') + '<div class="card rows">' + state.goals.map(goal => {
       const item = catalog.find(exercise => exercise.id === goal.id);
-      const best = personalBest(state.history,goal.id);
+      const best = summaries.get(goal.id)?.best ?? 0;
       return '<button type="button" class="row" ' + action('exercise',goal.id,'trend') + '>' + square('chart') +
         '<span class="grow"><strong>' + esc(item.name) + '</strong><small>' + (best >= goal.kg ? 'Cel osiągnięty' : 'Najlepszy wynik ' + fmt(best) + ' kg') +
         '</small></span><span class="row-value">' + fmt(goal.kg) + ' kg</span>' + ic('arrow') + '</button>';
@@ -441,10 +447,8 @@ function trendSvg(entries, volume) {
     (volume ? 'Wykres objętości sesji' : 'Wykres ciężaru w poszczególnych sesjach') + '">' + axis + points + labels + '</svg>';
 }
 
-function trend(state, ui, exercise) {
-  const allEntries = exerciseHistory(state.history,exercise.id);
+function trend(state, ui, exercise, allEntries, best) {
   const goal = state.goals.find(item => item.id === exercise.id);
-  const best = personalBest(state.history,exercise.id);
   const goalCard = '<div class="card note after"><div class="spread wrap"><div><h2>Cel obciążenia</h2><p>' +
     (goal ? fmt(goal.kg) + ' kg · ' + (best >= goal.kg ? 'osiągnięty' : 'aktualny rekord ' + fmt(best) + ' kg') :
       'Ustal ciężar, do którego chcesz dojść.') + '</p></div>' +
@@ -492,14 +496,15 @@ function techniqueView(exercise) {
 function exerciseDetails(state, ui, find) {
   const exercise = find(ui.exerciseId);
   const stats = exerciseHistory(state.history, exercise.id);
+  const best = stats.reduce((max,entry) => Math.max(max,entry.peak),0);
   const favorite = state.favorites.includes(exercise.id);
   return button('Wróć','back',[],'quiet','back') + heading(exercise.name,exercise.group + ' · ' + exercise.equipment,
     button(favorite ? 'Usuń z ulubionych' : 'Do ulubionych','favorite',[exercise.id],'secondary','heart')) +
-    (stats.length ? metrics(metric('Rekord',fmt(personalBest(state.history,exercise.id)),' kg'),
+    (stats.length ? metrics(metric('Rekord',fmt(best),' kg'),
       metric('Sesje',stats.length),metric('Ostatnia sesja',shortDate.format(stats.at(-1).end))) : '') +
     '<div class="tabs after">' + button('Technika','detail-tab',['technique'],ui.detailTab === 'technique' ? 'selected' : 'quiet') +
     button('Historia i progres','detail-tab',['trend'],ui.detailTab === 'trend' ? 'selected' : 'quiet') +
-    '</div><div class="after">' + (ui.detailTab === 'technique' ? techniqueView(exercise) : trend(state,ui,exercise)) + '</div>';
+    '</div><div class="after">' + (ui.detailTab === 'technique' ? techniqueView(exercise) : trend(state,ui,exercise,stats,best)) + '</div>';
 }
 
 function settings(state, ui) {

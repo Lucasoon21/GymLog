@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtInIds } from '../public/catalog.js';
 import {
-  blankState, currentWeek, exerciseHistory, newSession, normalize, parseBackup,
+  blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot
 } from '../public/domain.js';
 
@@ -48,6 +48,20 @@ test('progress combines multiple blocks of the same exercise inside one session'
   assert.equal(entries[0].sets.length, 2);
   assert.equal(entries[0].volume, 1030);
   assert.equal(personalBest([saved], 'bench'), 75);
+});
+
+test('exercise summaries and previous sets work with unsorted, backdated history', () => {
+  const { session } = recordedWorkout();
+  session.exercises.push({
+    key: 'bench-extra', id: 'bench', sets: [{ kg: 90, reps: 6, done: true }]
+  });
+  const older = snapshot(session,100000);
+  const later = recordedWorkout(200000).saved;
+  const history = [older,later];
+  const summary = exerciseSummaries(history);
+  assert.deepEqual(summary.get('bench'),{ count:2,latest:later.endedAt,best:90 });
+  assert.equal(summary.has('row'),false);
+  assert.deepEqual(lastSets(history,'bench'),later.exercises[0].sets);
 });
 
 test('backup validation accepts a round trip and rejects orphan references and invalid numbers', () => {

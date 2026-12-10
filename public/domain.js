@@ -106,9 +106,17 @@ export function sessionStats(session) {
 }
 
 export function lastSets(history, exerciseId) {
-  const latest = [...history].sort((a, b) => b.endedAt - a.endedAt)
-    .find(session => session.exercises.some(row => row.id === exerciseId));
-  return latest?.exercises.find(row => row.id === exerciseId).sets ?? [];
+  let latest = -Infinity;
+  let sets = [];
+  for (const session of history) {
+    if (session.endedAt <= latest) continue;
+    const row = session.exercises.find(item => item.id === exerciseId);
+    if (row) {
+      latest = session.endedAt;
+      sets = row.sets;
+    }
+  }
+  return sets;
 }
 
 export function newExercise(history, exerciseId, count, { targetReps = null, startKg = null } = {}) {
@@ -160,7 +168,34 @@ export function exerciseHistory(history, exerciseId) {
 }
 
 export function personalBest(history, exerciseId) {
-  return exerciseHistory(history, exerciseId).reduce((max, entry) => Math.max(max, entry.peak), 0);
+  let best = 0;
+  for (const session of history) {
+    for (const row of session.exercises) {
+      if (row.id === exerciseId) best = Math.max(best, ...row.sets.map(set => set.kg));
+    }
+  }
+  return best;
+}
+
+export function exerciseSummaries(history) {
+  const summaries = new Map();
+  for (const session of history) {
+    const counted = new Set();
+    for (const row of session.exercises) {
+      let summary = summaries.get(row.id);
+      if (!summary) {
+        summary = { count: 0, latest: session.endedAt, best: 0 };
+        summaries.set(row.id, summary);
+      }
+      if (!counted.has(row.id)) {
+        summary.count += 1;
+        counted.add(row.id);
+      }
+      summary.latest = Math.max(summary.latest, session.endedAt);
+      summary.best = Math.max(summary.best, ...row.sets.map(set => set.kg));
+    }
+  }
+  return summaries;
 }
 
 export function dayKey(timestamp) {
