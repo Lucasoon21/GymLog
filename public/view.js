@@ -1,0 +1,516 @@
+import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
+import { currentWeek, dayKey, exerciseHistory, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats } from './domain.js';
+
+import { dateInput, historyMatches } from './journal.js';
+
+const format = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 });
+const shortDate = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' });
+const longDate = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium' });
+export const fmt = value => format.format(value);
+export const timer = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
+export const duration = session => Math.max(0, Math.floor(((session.endedAt ?? Date.now()) - session.startedAt) / 1000));
+export const restSeconds = session => Math.max(0, Math.ceil(((session?.restUntil ?? 0) - Date.now()) / 1000));
+export const action = (name, ...args) => 'data-action="' + name + '" data-args="' + esc(JSON.stringify(args)) + '"';
+export const button = (label, name, args = [], style = 'secondary', icon = '') =>
+  '<button class="btn ' + style + '" type="button" ' + action(name, ...args) + '>' +
+    (icon ? ic(icon) : '') + esc(label) + '</button>';
+const iconButton = (label, icon, name, args = [], disabled = false) =>
+  '<button type="button" class="icon" aria-label="' + esc(label) + '" title="' + esc(label) + '" ' +
+  action(name, ...args) + (disabled ? ' disabled' : '') + '>' + ic(icon) + '</button>';
+const exerciseCount = value => value + ' ' + (
+  value === 1 ? 'ćwiczenie' : value % 10 >= 2 && value % 10 <= 4 && (value % 100 < 12 || value % 100 > 14) ?
+    'ćwiczenia' : 'ćwiczeń'
+);
+const seriesCount = value => value + ' ' + (
+  value === 1 ? 'seria' : value % 10 >= 2 && value % 10 <= 4 && (value % 100 < 12 || value % 100 > 14) ?
+    'serie' : 'serii'
+);
+const square = icon => '<span class="square">' + ic(icon) + '</span>';
+const heading = (title, subtitle = '', controls = '') => '<header class="page-head"><div><h1>' +
+  esc(title) + '</h1>' + (subtitle ? '<p>' + esc(subtitle) + '</p>' : '') + '</div>' + controls + '</header>';
+const section = (title, controls = '') => '<header class="section"><h2>' + esc(title) + '</h2>' + controls + '</header>';
+const empty = (icon, title, copy, controls = '') => '<div class="empty card">' + square(icon) +
+  '<h3>' + esc(title) + '</h3>' + (copy ? '<p>' + esc(copy) + '</p>' : '') + controls + '</div>';
+const ordered = history => [...history].sort((a, b) => b.endedAt - a.endedAt);
+const countSets = plan => plan.items.reduce((sum, item) => sum + item.count, 0);
+const sorted = items => [...items].sort((a, b) => a.name.localeCompare(b.name, 'pl'));
+const navItems = [['home','home','Start'], ['plans','plan','Plany'], ['history','history','Historia'],
+  ['progress','chart','Progres'], ['settings','user','Profil']];
+
+export function layout(state, ui, body) {
+  const sectionName = ({ editor: 'plans', schedule: 'plans', summary: 'history', 'history-edit': 'history', exercise: 'progress' })[ui.page] ?? ui.page;
+  return '<header class="mast"><div class="mast-inner"><button class="brand" type="button" ' + action('go','home') +
+    '><span class="mark">' + ic('logo') + '</span>GymLog</button><nav aria-label="Nawigacja główna">' +
+    navItems.map(([id, icon, label]) => '<button type="button" ' + action('go',id) +
+      (sectionName === id ? ' aria-current="page"' : '') + '>' + ic(icon) + '<span>' + label + '</span></button>').join('') +
+    '</nav><div class="mast-tools">' + iconButton('Biblioteka ćwiczeń','search','browse') +
+    '</div></div></header><main id="main" tabindex="-1">' + body + '</main>' +
+    (state.active ? '<aside class="dock" aria-label="Aktywny trening"><div class="dock-inner" id="dock-content">' +
+    dock(state, ui) + '</div></aside>' : '');
+}
+
+export function dock(state, ui) {
+  const active = state.active;
+  const seconds = restSeconds(active);
+  if (!active) return '';
+  if (seconds) return '<button class="dock-detail grow" type="button" aria-label="Otwórz ekran przerwy" ' +
+    action('rest-detail') + '>' + square('clock') + '<span><strong>Przerwa</strong><small>Odpoczynek między seriami</small></span></button>' +
+    '<button type="button" class="mono rest-time" aria-label="Otwórz minutnik przerwy" ' + action('rest-detail') + ' data-rest-clock>' + timer(seconds) + '</button>' +
+    '<button type="button" class="btn secondary" ' + action('rest-add',15) + '>+15 s</button>' +
+    iconButton('Zakończ przerwę','close','rest-stop');
+  if (ui.page !== 'workout') return square('play') + '<div class="grow"><strong>' + esc(active.name) +
+    '</strong><small>Trening w toku</small></div>' + button('Wznów','go',['workout'],'primary');
+  return square('clock') + '<div class="grow"><strong>Minutnik przerwy</strong><small>Domyślnie ' + active.rest + ' s</small></div>' +
+    (active.rest ? button('Włącz','rest-start') : button('Ustaw','workout-settings'));
+}
+
+function metric(label, value, suffix = '') {
+  return '<div class="metric card"><small>' + esc(label) + '</small><strong>' + value +
+    (suffix ? '<span>' + esc(suffix) + '</span>' : '') + '</strong></div>';
+}
+const metrics = (...items) => '<div class="metrics">' + items.join('') + '</div>';
+function workoutRow(item) {
+  const stats = sessionStats(item);
+  return '<button class="row" type="button" ' + action('summary',item.id) + '>' + square('history') +
+    '<span class="grow"><strong>' + esc(item.name) + '</strong><small>' + longDate.format(item.endedAt) +
+    ' · ' + seriesCount(stats.count) + ' · ' + Math.round(duration(item) / 60) + ' min</small></span><span class="row-value">' +
+    fmt(stats.volume) + ' kg</span>' + ic('arrow') + '</button>';
+}
+
+function home(state) {
+  const active = state.active;
+  const week = scheduledWeek(state);
+  const today = dayKey(Date.now());
+  const todayIndex = week.findIndex(day => dayKey(day.date.getTime()) === today);
+  const scheduled = week[todayIndex]?.plan;
+  const plan = scheduled?.items.length ? scheduled : state.plans.find(item => item.items.length);
+  const recent = ordered(state.history).slice(0, 3);
+  const thisWeek = week.flatMap(day => day.workouts);
+  const volume = thisWeek.reduce((sum, session) => sum + sessionStats(session).volume, 0);
+  const hero = '<article class="hero"><div class="hero-content"><small>' +
+    (active ? 'Trening w toku' : scheduled && plan === scheduled ? 'Zaplanowane na dziś' : plan ? 'Szybki start' : 'Trening dowolny') + '</small><h2>' +
+    esc(active?.name ?? plan?.name ?? 'Zacznij trening') + '</h2><p>' +
+    (active ? seriesCount(sessionStats(active).count) + ' odnotowane w sesji' : plan ?
+    exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) : 'Dodaj ćwiczenia w trakcie sesji.') +
+    '</p><div class="actions">' + (active ? button('Wznów trening','go',['workout'],'primary','play') :
+      button('Rozpocznij trening','start',[plan?.id ?? null],'primary','play') +
+      (plan ? button('Trening dowolny','start',[null],'secondary') : '')) + '</div></div></article>';
+  return heading(state.settings.name ? 'Cześć, ' + state.settings.name : 'Dziennik treningowy',
+    new Intl.DateTimeFormat('pl-PL',{ dateStyle:'full' }).format(Date.now())) +
+    hero + '<div class="split"><section>' + section('Ten tydzień',
+      button('Harmonogram','open-schedule',[todayIndex],'quiet')) + weekGrid(week,todayIndex,'open-schedule') + metrics(metric('Treningi', thisWeek.length), metric('Objętość', fmt(volume), ' kg')) +
+    '</section><section>' + section('Ostatnie treningi', button('Cała historia','go',['history'],'quiet')) +
+    (recent.length ? '<div class="card rows">' + recent.map(workoutRow).join('') + '</div>' :
+      empty('history','Tu pojawią się treningi','Zapisz pierwszą sesję, aby zacząć śledzić postępy.')) + '</section></div>';
+}
+
+function plans(state) {
+  return heading('Plany treningowe','Wybierz szablon lub ułóż własny.', '<div class="actions">' +
+    button('Harmonogram','open-schedule',[],'secondary','plan') +
+    button('Nowy plan','edit-plan',[null],'primary','plus') + '</div>') +
+    (state.plans.length ? '<div class="plan-grid">' + state.plans.map(plan => {
+      const last = ordered(state.history).find(session => session.planId === plan.id);
+      return '<article class="card plan-card"><div class="spread">' + square('plan') +
+        '<span class="pill">' + (last ? 'Ostatnio ' + shortDate.format(last.endedAt) : plan.rest + ' s przerwy') + '</span></div><h2>' +
+        esc(plan.name) + '</h2><p>' + exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) + '</p><div class="actions">' +
+        (plan.items.length ? button('Rozpocznij','start',[plan.id],'primary','play') : '') +
+        button('Edytuj','edit-plan',[plan.id]) + iconButton('Kopiuj plan','copy','copy-plan',[plan.id]) +
+        iconButton('Usuń plan','trash','delete-plan',[plan.id]) + '</div></article>';
+    }).join('') + '</div>' : empty('plan','Brak planów','Dodaj szablon z własną listą ćwiczeń.')) +
+    '<div class="actions after">' + button('Trening dowolny','start',[null],'secondary','play') +
+    button('Biblioteka ćwiczeń','browse',[],'secondary','search') + '</div>';
+}
+
+const weekdays = ['Poniedziałek','Wtorek','Środa','Czwartek','Piątek','Sobota','Niedziela'];
+const shortDays = ['Pn','Wt','Śr','Cz','Pt','So','Nd'];
+
+function weekGrid(week, selected, command) {
+  const today = dayKey(Date.now());
+  return '<div class="card week week-buttons">' + week.map(({date,plan,workouts,completed},index) => {
+    const current = dayKey(date.getTime()) === today;
+    const label = weekdays[index] + ', ' + longDate.format(date) + (plan ? ' · ' + plan.name : '') +
+      (completed ? ' · plan wykonany' : workouts.length ? ' · trening zapisany' : '');
+    return '<div><small>' + shortDays[index] + '</small><button type="button" class="' +
+      (workouts.length ? 'done ' : '') + (current ? 'today ' : '') + (index === selected ? 'day-selected' : '') +
+      '" aria-pressed="' + (index === selected) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '" ' +
+      action(command,index) + '>' + date.getDate() + (plan ? '<i class="' + (completed ? 'completed' : '') + '"></i>' : '') +
+      '</button></div>';
+  }).join('') + '</div>';
+}
+
+function scheduleView(state, ui) {
+  const week = scheduledWeek(state,ui.weekOffset);
+  const index = ui.scheduleDay;
+  const { date,plan,workouts,completed } = week[index];
+  const assignments = week.filter(day => day.plan).length;
+  const finished = week.filter(day => day.completed).length;
+  const options = state.plans.filter(item => item.items.length);
+  return heading('Harmonogram treningów','',button('Plany','go',['plans'],'secondary','back')) +
+    '<div class="spread wrap schedule-nav"><div class="actions">' +
+    iconButton('Poprzedni tydzień','back','move-week',[-1]) + iconButton('Następny tydzień','arrow','move-week',[1]) +
+    '<strong>' + shortDate.format(week[0].date) + ' – ' + longDate.format(week[6].date) + '</strong></div>' +
+    button('Bieżący tydzień','open-schedule',[],'secondary') + '</div>' + weekGrid(week,index,'schedule-day') +
+    (assignments ? '<p class="schedule-tally">Wykonane plany w tygodniu: ' + finished + ' / ' + assignments + '</p>' : '') +
+    section(weekdays[index] + ' · ' + longDate.format(date)) +
+    '<div class="card note"><label>Plan powtarzany w ten dzień tygodnia<select id="schedule-plan"' +
+    (options.length ? '' : ' disabled') + '><option value="">Bez planu</option>' +
+    options.map(item => '<option value="' + esc(item.id) + '"' + (item.id === plan?.id ? ' selected' : '') +
+      '>' + esc(item.name) + '</option>').join('') + '</select></label>' +
+    (plan ? '<div class="actions after">' + button('Rozpocznij teraz','start',[plan.id],'primary','play') + '</div>' :
+      options.length ? '' : '<div class="after">' + button('Utwórz plan','edit-plan',[null],'secondary','plus') + '</div>') +
+    '</div>' + section('Zapisane tego dnia') +
+    (workouts.length ? '<div class="card rows">' + workouts.map(workoutRow).join('') + '</div>' :
+      empty('history','Brak zapisanych treningów',''));
+}
+
+function editor(ui, find) {
+  const plan = ui.draft;
+  if (!plan) return '';
+  return heading(ui.editing ? 'Edytuj plan' : 'Nowy plan','',button('Anuluj','close-editor',[],'secondary','back')) +
+    '<form id="plan-form" class="flow"><div class="card form-grid"><label>Nazwa planu<input required maxlength="120" ' +
+    'name="plan-name" value="' + esc(plan.name) + '" placeholder="np. Trening całego ciała"></label>' +
+    '<label>Przerwa (s)<input name="plan-rest" required type="number" min="0" max="600" value="' + esc(plan.rest) + '"></label></div>' +
+    section('Ćwiczenia',button('Dodaj ćwiczenie','search',['plan'],'secondary','plus')) +
+    (plan.items.length ? '<div class="flow">' + plan.items.map((row,index) => {
+      const exercise = find(row.id);
+      const key = esc(row.key);
+      const label = esc(exercise.name);
+      return '<article class="card plan-item"><div class="spread wrap"><div class="row-text"><strong>' +
+        label + '</strong><small>' + esc(exercise.group) + '</small></div><div class="row-controls">' +
+        iconButton('Przesuń w górę','up','move-plan',[index,-1],index === 0) +
+        iconButton('Przesuń w dół','down','move-plan',[index,1],index === plan.items.length - 1) +
+        iconButton('Usuń z planu','trash','remove-plan',[index]) + '</div></div><div class="plan-fields">' +
+        '<label>Serie<input aria-label="Serie: ' + label + '" data-plan-count="' + key +
+        '" type="number" required min="1" max="' + MAX_SETS + '" value="' + esc(row.count) + '"></label>' +
+        '<label>Cel powt.<input aria-label="Cel powtórzeń: ' + label + '" data-plan-field="targetReps" data-key="' + key +
+        '" type="number" min="1" max="' + MAX_REPS + '" value="' + esc(row.targetReps ?? '') + '" placeholder="—"></label>' +
+        '<label>Start (kg)<input aria-label="Ciężar startowy: ' + label + '" data-plan-field="startKg" data-key="' + key +
+        '" type="text" inputmode="decimal" maxlength="24" value="' + esc(row.startKg ?? '') +
+        '" placeholder="—"></label></div></article>';
+    }).join('') + '</div>' :
+      empty('logo','Nie dodano jeszcze ćwiczeń','Wybierz ćwiczenia i ustaw liczbę serii.')) +
+    '<button class="btn primary" type="submit">' + ic('check') + 'Zapisz plan</button></form>';
+}
+
+export function searchResults(state, ui, catalog) {
+  const query = normalize(ui.query);
+  const recent = new Map(state.recent.map((id,index) => [id,index]));
+  let items = sorted(catalog).filter(item =>
+    (!query || normalize([item.name,item.group,item.equipment].join(' ')).includes(query)) &&
+    (!ui.group || item.group === ui.group) &&
+    (ui.filter !== 'favorites' || state.favorites.includes(item.id)) &&
+    (ui.filter !== 'recent' || recent.has(item.id)));
+  if (ui.filter === 'recent') items.sort((a,b) => recent.get(a.id) - recent.get(b.id));
+  if (!items.length) return empty('search','Brak wyników','Zmień zapytanie lub wyczyść filtry.',button('Wyczyść filtry','reset-search'));
+  return '<div class="card rows">' + items.map(item => '<div class="search-row"><button type="button" class="row" ' +
+    action('exercise',item.id,'technique') + '>' + square('logo') + '<span class="grow"><strong>' + esc(item.name) +
+    '</strong><small>' + esc(item.group + ' · ' + item.equipment) + '</small></span>' + ic('arrow') +
+    '</button>' + '<div class="row-controls">' + '<button type="button" class="icon favorite" aria-pressed="' +
+    state.favorites.includes(item.id) + '" aria-label="Ulubione: ' + esc(item.name) + '" ' + action('favorite',item.id) + '>' +
+    ic('heart') + '</button>' + (ui.searchTarget ? iconButton('Dodaj ' + item.name,'plus','pick',[item.id]) : '') +
+    '</div></div>').join('') + '</div>';
+}
+
+function search(state, ui, catalog) {
+  const groups = [...new Set(catalog.map(item => item.group))].sort((a,b) => a.localeCompare(b,'pl'));
+  return heading(ui.searchTarget ? 'Dodaj ćwiczenie' : 'Biblioteka ćwiczeń','',button('Wróć','back',[],'secondary','back')) +
+    '<div class="toolbar"><label class="search-field">' + ic('search') +
+    '<input id="query" type="search" aria-label="Szukaj ćwiczeń" placeholder="Szukaj ćwiczenia, partii lub sprzętu" value="' +
+    esc(ui.query) + '"></label><label class="sr-only" for="group">Partia mięśniowa</label><select id="group">' +
+    '<option value="">Wszystkie partie</option>' + groups.map(group => '<option' + (group === ui.group ? ' selected' : '') +
+    '>' + esc(group) + '</option>').join('') + '</select></div><div class="spread wrap after"><div class="tabs">' +
+    [['all','Wszystkie'],['favorites','Ulubione'],['recent','Ostatnie']].map(([key,label]) =>
+      button(label,'filter',[key],ui.filter === key ? 'selected' : 'quiet')).join('') +
+    '</div>' + button('Dodaj własne','custom',[],'secondary','plus') + '</div><div class="after" id="search-results">' +
+    searchResults(state,ui,catalog) + '</div>';
+}
+
+function setTable(state, row, name) {
+  const last = lastSets(state.history,row.id);
+  const best = personalBest(state.history,row.id);
+  const peak = Math.max(...row.sets.filter(set => set.done).map(set => set.kg), 0);
+  return '<div class="set-table"><div class="set table-head" aria-hidden="true"><span>Seria</span><span>Ostatnio</span>' +
+    '<span>kg</span><span>Powt.</span><span></span><span></span></div>' +
+    row.sets.map((set,index) => {
+      const attrs = ' data-key="' + esc(row.key) + '" data-index="' + index + '"';
+      const pr = best > 0 && set.done && set.kg === peak && peak > best;
+      return '<div class="set' + (set.done ? ' checked' : '') + (pr ? ' pr' : '') + '"><span class="mono">' +
+        (index+1) + (pr ? '<span title="Nowy rekord" class="pr-icon">' + ic('trophy') + '</span>' : '') +
+        '</span><span class="previous mono">' + (last[index] ? fmt(last[index].kg) + ' × ' + last[index].reps : '—') + '</span>' +
+        '<input type="text" inputmode="decimal" maxlength="8" aria-label="' + esc(name) + ', seria ' + (index+1) +
+        ', ciężar" data-set="kg"' + attrs + ' value="' + (set.kg ?? '') + '"' + (set.done ? ' disabled' : '') + '>' +
+        '<input type="text" inputmode="numeric" maxlength="3" aria-label="' + esc(name) + ', seria ' + (index+1) +
+        ', powtórzenia" data-set="reps"' + attrs + ' value="' + (set.reps ?? '') + '"' + (set.done ? ' disabled' : '') + '>' +
+        '<button type="button" class="icon check" aria-pressed="' + set.done + '" aria-label="' + (set.done ? 'Cofnij' : 'Zalicz') +
+        ' serię ' + (index+1) + '" ' + action('toggle-set',row.key,index) + '>' + ic('check') + '</button>' +
+        iconButton('Usuń serię ' + (index+1),'close','remove-set',[row.key,index],row.sets.length === 1) + '</div>';
+    }).join('') + '</div>';
+}
+
+function workout(state, ui, find) {
+  const active = state.active;
+  if (!active) return heading('Trening') + empty('logo','Brak aktywnego treningu','Wybierz plan lub rozpocznij trening dowolny.',
+    button('Rozpocznij','start',[null],'primary','play'));
+  const stats = sessionStats(active);
+  const focusIndex = active.exercises.findIndex(row => row.key === ui.focusKey);
+  const focus = ui.focusKey !== null && focusIndex !== -1;
+  const cards = focus ? [active.exercises[focusIndex]] : active.exercises;
+  return heading(active.name,'Trening w toku', '<div class="actions">' +
+    button('Ustawienia','workout-settings',[],'secondary','settings') + button('Zakończ','finish',[],'primary','check') + '</div>') +
+    metrics(metric('Czas', '<span class="mono" data-workout-clock>' + timer(duration(active)) + '</span>'),
+      metric('Serie',stats.count + ' / ' + stats.target),metric('Objętość',fmt(stats.volume),' kg')) +
+    (focus ? '<div class="spread after">' + button('Wszystkie ćwiczenia','focus',[null],'secondary','back') +
+      '<div class="actions">' + iconButton('Poprzednie ćwiczenie','up','focus',[active.exercises[focusIndex-1]?.key ?? null],focusIndex === 0) +
+      iconButton('Następne ćwiczenie','down','focus',[active.exercises[focusIndex+1]?.key ?? null],focusIndex === active.exercises.length-1) + '</div></div>' : '') +
+    section('Ćwiczenia',button('Dodaj','search',['workout'],'secondary','plus')) +
+    (cards.length ? '<div class="flow">' + cards.map(row => {
+      const exercise = find(row.id);
+      const index = active.exercises.indexOf(row);
+      return '<article class="card exercise-card"><header class="spread wrap"><div class="exercise-title">' +
+        square('logo') + '<div><button type="button" class="title-button" ' + action('exercise',row.id,'technique') + '>' +
+        esc(exercise.name) + '</button><small>' + esc(exercise.group + ' · ' + exercise.equipment) +
+        '</small>' + (row.targetReps ? '<small class="training-target">Cel: ' + row.targetReps + ' powt. na serię</small>' : '') +
+        '</div></div><div class="row-controls">' +
+        (!focus ? iconButton('Skup się na ćwiczeniu','focus','focus',[row.key]) +
+        iconButton('Przesuń wyżej','up','move-workout',[index,-1],index === 0) +
+        iconButton('Przesuń niżej','down','move-workout',[index,1],index === active.exercises.length-1) : '') +
+        iconButton('Usuń ćwiczenie','trash','remove-exercise',[row.key]) + '</div></header>' + setTable(state,row,exercise.name) +
+        '<div class="actions after">' + (row.sets.length < MAX_SETS ? button('Dodaj serię','add-set',[row.key],'quiet','plus') : '') +
+        button('Progres ćwiczenia','exercise',[row.id,'trend'],'quiet','chart') + '</div></article>';
+    }).join('') + '</div>' : empty('logo','Trening jest pusty','Wybierz pierwsze ćwiczenie z biblioteki.',
+    button('Dodaj ćwiczenie','search',['workout'],'primary','plus'))) +
+    '<section class="after card form-grid"><label>Notatka z treningu<textarea id="workout-notes" maxlength="1000" rows="3" placeholder="np. Zwiększyć ciężar w kolejnej sesji">' +
+    esc(active.notes) + '</textarea></label></section><div class="actions after">' +
+    button('Zapisz i wyjdź','go',['home'],'secondary','back') + button('Porzuć trening','discard',[],'danger','trash') + '</div>';
+}
+
+const historyPeriods = [[0,'Cała historia'],[7,'Ostatnie 7 dni'],[30,'Ostatnie 30 dni'],[90,'Ostatnie 90 dni']];
+
+function history(state, ui, catalog) {
+  const found = historyMatches(state.history,catalog,ui.historyQuery,ui.historyDays);
+  return heading('Historia treningów','',button('Dodaj trening z datą','edit-history',[null],'primary','plus')) +
+    (state.history.length ? '<div class="toolbar"><label class="search-field">' + ic('search') +
+    '<input id="history-query" type="search" placeholder="Szukaj treningu lub ćwiczenia" aria-label="Szukaj treningu lub ćwiczenia" value="' +
+    esc(ui.historyQuery) + '"></label><label class="sr-only" for="history-days">Okres</label><select id="history-days">' +
+    historyPeriods.map(([days,label]) => '<option value="' + days + '"' +
+      (ui.historyDays === days ? ' selected' : '') + '>' + label + '</option>').join('') +
+    '</select></div><div class="after" id="history-results">' + historyResults(found) + '</div>' :
+    empty('history','Brak zapisanych treningów','Zapisz bieżący trening albo uzupełnij wcześniejszą sesję.',
+    button('Rozpocznij trening','go',['plans'],'secondary','play')));
+}
+export function historyResults(items) {
+  return items.length ? '<div class="spread result-header"><p aria-live="polite">Liczba treningów: ' + items.length +
+    '</p>' + button('Eksportuj wyniki CSV','history-export',[],'secondary') +
+    '</div><div class="card rows">' + items.map(workoutRow).join('') + '</div>' :
+    empty('search','Nie znaleziono treningu','Zmień zapytanie lub okres.',button('Wyczyść filtry','history-reset'));
+}
+
+function historyEditor(ui, find) {
+  const draft = ui.historyDraft;
+  const title = ui.selectedSession ? 'Edytuj trening' : 'Dodaj trening z datą';
+  return heading(title,'',button('Anuluj','close-history-edit',[],'secondary','back')) +
+    '<form id="history-edit-form" class="flow"><div class="card form-grid"><label>Nazwa treningu' +
+    '<input name="name" required maxlength="120" value="' + esc(draft.name) + '" placeholder="np. Góra ciała A"></label>' +
+    '<label>Data treningu<input type="date" name="date" required min="1970-01-01" max="' +
+    dateInput(Date.now()) + '" value="' + esc(draft.date) + '"></label></div>' +
+    section('Ćwiczenia',button('Dodaj ćwiczenie','search',['history'],'secondary','plus')) +
+    (draft.exercises.length ? draft.exercises.map(row => {
+      const exercise = find(row.id);
+      return '<article class="card exercise-card"><header class="spread"><h2>' + esc(exercise.name) + '</h2>' +
+        iconButton('Usuń ćwiczenie','trash','history-remove-exercise',[row.key]) +
+        '</header><div class="history-sets"><div class="history-set table-head" aria-hidden="true">' +
+        '<span>Seria</span><span>kg</span><span>Powt.</span><span></span></div>' +
+        row.sets.map((set,index) => {
+          const attrs = ' data-row="' + esc(row.key) + '" data-index="' + index + '"';
+          const fieldLabel = esc(exercise.name) + ', seria ' + (index + 1);
+          return '<div class="history-set"><span>' + (index+1) +
+            '</span><input type="text" inputmode="decimal" maxlength="24" required aria-label="' + fieldLabel +
+            ', ciężar" data-history-set="kg"' + attrs + ' value="' + esc(set.kg ?? '') + '">' +
+            '<input type="text" inputmode="numeric" maxlength="3" required aria-label="' + fieldLabel +
+            ', powtórzenia" data-history-set="reps"' + attrs + ' value="' + esc(set.reps ?? '') + '">' +
+            iconButton('Usuń serię ' + (index+1),'close','history-remove-set',[row.key,index],row.sets.length === 1) + '</div>';
+        }).join('') + '</div>' + (row.sets.length < MAX_SETS ?
+        button('Dodaj serię','history-add-set',[row.key],'quiet','plus') : '') + '</article>';
+    }).join('') : empty('logo','Brak ćwiczeń','Dodaj ćwiczenie i uzupełnij wykonane serie.')) +
+    '<div class="card form-grid"><label>Notatka<textarea name="notes" rows="3" maxlength="1000">' +
+    esc(draft.notes) + '</textarea></label></div><button class="btn primary" type="submit">' + ic('check') +
+    'Zapisz trening</button></form>';
+}
+
+function summary(state, ui, find, catalog) {
+  const session = state.history.find(item => item.id === ui.selectedSession);
+  if (!session) return history(state,ui,catalog);
+  const stats = sessionStats(session);
+  return heading(session.name,longDate.format(session.endedAt),button(ui.stack.at(-1)?.page === 'schedule' ? 'Harmonogram' : 'Historia','summary-back',[],'secondary','back')) +
+    metrics(metric('Czas', timer(duration(session))),metric('Serie', stats.count),metric('Objętość',fmt(stats.volume),' kg')) +
+    section('Zapisane serie') + '<div class="flow">' + session.exercises.map(row =>
+    '<article class="card exercise-card"><div class="spread"><h2>' + esc(find(row.id).name) + '</h2>' +
+    button('Progres','exercise',[row.id,'trend'],'quiet','chart') + '</div>' + seriesList(row.sets) + '</article>').join('') +
+    '</div>' + (session.notes ? '<div class="card note after"><h2>Notatka</h2><p>' + esc(session.notes) + '</p></div>' : '') +
+    '<div class="actions after">' + button('Powtórz trening','repeat',[session.id],'primary','play') +
+    button('Zapisz jako plan','save-template',[session.id],'secondary','copy') +
+    button('Edytuj trening','edit-history',[session.id],'secondary','settings') +
+    button('Usuń','delete-history',[session.id],'danger','trash') + '</div>';
+}
+
+function seriesList(sets) {
+  return '<div class="series-list">' + sets.map((set,index) => '<div><span>Seria ' + (index+1) + '</span><strong class="mono">' +
+    fmt(set.kg) + ' kg × ' + set.reps + '</strong></div>').join('') + '</div>';
+}
+
+function weeklyChart(history) {
+  const periods = Array.from({length:6}, (_, i) => {
+    const day = new Date();
+    day.setDate(day.getDate() - (5-i)*7);
+    const week = currentWeek(day.getTime());
+    const keys = new Set(week.map(date => dayKey(date.getTime())));
+    const value = history.filter(session => keys.has(dayKey(session.endedAt)))
+      .reduce((acc, session) => acc + sessionStats(session).volume,0);
+    return { label:shortDate.format(week[0]),value };
+  });
+  const max = Math.max(1,...periods.map(period => period.value));
+  return '<div class="card volume-chart"><div class="bars">' + periods.map(period => '<div class="bar-item"><strong>' +
+    fmt(period.value) + '</strong><div><span style="height:' + (period.value / max * 100) + '%"></span></div><small>' +
+    period.label + '</small></div>').join('') + '</div></div>';
+}
+
+function progress(state, catalog) {
+  const rows = state.history.length ? sorted(catalog).map(exercise => ({
+    exercise, entries: exerciseHistory(state.history, exercise.id)
+  })).filter(item => item.entries.length) : [];
+  return heading('Progres','Sprawdź ciężar, rekordy i objętość.') +
+    (state.history.length ? section('Objętość w tygodniach (kg)') + weeklyChart(state.history) : '') +
+    section('Ćwiczenia i rekordy',button('Biblioteka','browse',[],'quiet','search')) +
+    (!rows.length ? empty('trophy','Jeszcze nie ma wyników','Po pierwszym treningu zobaczysz tu ćwiczenia i ich rekordy.') :
+      '<div class="card rows">' + rows.map(({exercise,entries}) => '<button class="row" type="button" ' +
+      action('exercise',exercise.id,'trend') + '>' + square('trophy') + '<span class="grow"><strong>' + esc(exercise.name) +
+      '</strong><small>' + entries.length + ' sesji · ostatnio ' + shortDate.format(entries.at(-1).end) +
+      '</small></span><span class="row-value">' + fmt(Math.max(...entries.map(entry => entry.peak))) +
+      ' kg</span>' + ic('arrow') + '</button>').join('') + '</div>') +
+    (state.goals.length ? section('Cele obciążenia') + '<div class="card rows">' + state.goals.map(goal => {
+      const item = catalog.find(exercise => exercise.id === goal.id);
+      const best = personalBest(state.history,goal.id);
+      return '<button type="button" class="row" ' + action('exercise',goal.id,'trend') + '>' + square('chart') +
+        '<span class="grow"><strong>' + esc(item.name) + '</strong><small>' + (best >= goal.kg ? 'Cel osiągnięty' : 'Najlepszy wynik ' + fmt(best) + ' kg') +
+        '</small></span><span class="row-value">' + fmt(goal.kg) + ' kg</span>' + ic('arrow') + '</button>';
+    }).join('') + '</div>' : '');
+}
+
+function trendSvg(entries, volume) {
+  const key = volume ? 'volume' : 'peak';
+  const allValues = entries.flatMap(entry => volume ? [entry.volume] : entry.sets.map(set => set.kg));
+  const min = Math.max(0,Math.floor(Math.min(...allValues)*0.9));
+  const max = Math.max(min+1, Math.ceil(Math.max(...allValues)*1.1));
+  const x = index => entries.length === 1 ? 300 : 55 + index / (entries.length - 1) * 490;
+  const y = value => 152 - (value-min)/(max-min)*125;
+  const axis = Array.from({length:4},(_,index) => {
+    const value = min + index/3*(max-min);
+    return '<path class="gridline" d="M47 ' + y(value) + 'H551"/><text x="42" y="' + (y(value)+4) +
+      '" text-anchor="end">' + fmt(value) + '</text>';
+  }).join('');
+  const labels = entries.map((entry,i) => {
+    const show = entries.length < 5 || i === 0 || i === entries.length - 1 || i === Math.floor(entries.length / 2);
+    return show ? '<text x="' + x(i) + '" y="168" text-anchor="middle">' + shortDate.format(entry.end) + '</text>' : '';
+  }).join('');
+  const points = '<polyline class="trend-line" points="' + entries.map((entry,i) => x(i) + ',' + y(entry[key])).join(' ') + '"/>' +
+    entries.map((entry,i) => {
+      const cart = (value, css, radius) => '<circle class="' + css + '" cx="' + x(i) + '" cy="' + y(value) + '" r="' + radius +
+        '"><title>' + shortDate.format(entry.end) + ' · ' + fmt(value) + ' kg</title></circle>';
+      return (volume ? '' : entry.sets.map(set => cart(set.kg,'point-set',3)).join('')) + cart(entry[key],'point-peak',5);
+    }).join('');
+  return '<svg class="trend-svg" viewBox="0 0 570 172" role="img" aria-label="' +
+    (volume ? 'Wykres objętości sesji' : 'Wykres ciężaru w poszczególnych sesjach') + '">' + axis + points + labels + '</svg>';
+}
+
+function trend(state, ui, exercise) {
+  const allEntries = exerciseHistory(state.history,exercise.id);
+  const goal = state.goals.find(item => item.id === exercise.id);
+  const best = personalBest(state.history,exercise.id);
+  const goalCard = '<div class="card note after"><div class="spread wrap"><div><h2>Cel obciążenia</h2><p>' +
+    (goal ? fmt(goal.kg) + ' kg · ' + (best >= goal.kg ? 'osiągnięty' : 'aktualny rekord ' + fmt(best) + ' kg') :
+      'Ustal ciężar, do którego chcesz dojść.') + '</p></div>' +
+    button(goal ? 'Edytuj cel' : 'Ustaw cel','goal',[exercise.id],'secondary') + '</div></div>';
+  if (!allEntries.length) return empty('chart','Brak własnych serii','Zapisz to ćwiczenie w treningu, aby zobaczyć wykres.') + goalCard;
+  const size = 12;
+  const pages = Math.ceil(allEntries.length / size);
+  const page = Math.min(ui.trendPage,pages-1);
+  const end = allEntries.length - page*size;
+  const entries = allEntries.slice(Math.max(0,end-size),end);
+  const pagination = pages > 1 ? '<div class="spread trend-pagination">' +
+    iconButton('Starsze sesje','back','trend-page',[page+1],page+1 >= pages) +
+    '<small>' + (Math.max(0,end-size)+1) + '–' + end + ' z ' + allEntries.length + ' sesji</small>' +
+    iconButton('Nowsze sesje','arrow','trend-page',[page-1],page === 0) + '</div>' : '';
+  const selected = entries.find(entry => entry.id === ui.trendSession) ?? entries.at(-1);
+  const volume = ui.metric === 'volume';
+  return '<div class="card trend"><div class="spread wrap"><div><h2>' +
+    (volume ? 'Objętość w czasie' : 'Ciężar w czasie') + '</h2><small>' + allEntries.length +
+    ' sesji w historii</small></div><div class="tabs">' +
+    button('Ciężar','metric',['weight'],volume ? 'quiet' : 'selected') +
+    button('Objętość','metric',['volume'],volume ? 'selected' : 'quiet') + '</div></div>' + trendSvg(entries,volume) +
+    '<div class="trend-key">' + (volume ? '● Objętość w sesji' : '● Największy ciężar w sesji · szare punkty pokazują serie') +
+    '</div>' + pagination + '<div class="session-tabs">' + entries.map(entry => button(shortDate.format(entry.end),'trend-session',[entry.id],
+    entry.id === selected.id ? 'selected' : 'secondary')).join('') + '</div></div>' +
+    '<div class="card note after"><h2>Serie · ' + longDate.format(selected.end) + '</h2>' + seriesList(selected.sets) + '</div>' +
+    goalCard;
+}
+
+function techniqueView(exercise) {
+  const info = Object.hasOwn(technique,exercise.id) ? technique[exercise.id] : null;
+  if (!info) return '<div class="card note"><h2>Technika</h2><p>' +
+    esc(exercise.description || 'Brak opisu dla tego ćwiczenia.') + '</p></div>';
+  return '<div class="split exercise-details"><article class="card note"><h2>Pracujące mięśnie</h2><div class="muscle-maps">' +
+    muscleMap(info,false) + muscleMap(info,true) + '</div><div class="legend"><p><i></i><strong>Główne</strong> ' +
+    esc(info.main) + '</p><p><i></i><strong>Pomocnicze</strong> ' + esc(info.assist) + '</p></div></article>' +
+    '<article class="card note"><h2>Jak wykonać</h2><div class="poses">' + [0,1].map(pose => '<div>' +
+    diagram(motionArt(info,pose),'0 0 150 126',pose ? 'Pozycja końcowa' : 'Pozycja wyjściowa','motion-figure') +
+    '<small>' + (pose ? 'Pozycja końcowa' : 'Pozycja wyjściowa') + '</small></div>').join('') +
+    '</div>' + (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '' :
+      '<div class="motion-live">' + diagram(motionArt(info,0),'0 0 150 126','Schemat ruchu','motion-figure') +
+      '<button class="btn secondary" type="button" aria-pressed="false" ' + action('motion',exercise.id) + '>' +
+      ic('play') + 'Pokaż ruch</button></div>') + '<ol>' + info.steps.map(step => '<li>' + esc(step) + '</li>').join('') + '</ol></article></div>';
+}
+
+function exerciseDetails(state, ui, find) {
+  const exercise = find(ui.exerciseId);
+  const stats = exerciseHistory(state.history, exercise.id);
+  const favorite = state.favorites.includes(exercise.id);
+  return button('Wróć','back',[],'quiet','back') + heading(exercise.name,exercise.group + ' · ' + exercise.equipment,
+    button(favorite ? 'Usuń z ulubionych' : 'Do ulubionych','favorite',[exercise.id],'secondary','heart')) +
+    (stats.length ? metrics(metric('Rekord',fmt(personalBest(state.history,exercise.id)),' kg'),
+      metric('Sesje',stats.length),metric('Ostatnia sesja',shortDate.format(stats.at(-1).end))) : '') +
+    '<div class="tabs after">' + button('Technika','detail-tab',['technique'],ui.detailTab === 'technique' ? 'selected' : 'quiet') +
+    button('Historia i progres','detail-tab',['trend'],ui.detailTab === 'trend' ? 'selected' : 'quiet') +
+    '</div><div class="after">' + (ui.detailTab === 'technique' ? techniqueView(exercise) : trend(state,ui,exercise)) + '</div>';
+}
+
+function settings(state, ui) {
+  const prefs = state.settings;
+  return heading('Profil i ustawienia','') +
+    '<div class="split"><section class="card note"><h2>Preferencje</h2><form id="settings-form" class="flow after">' +
+    '<label>Imię lub pseudonim<input name="name" maxlength="120" value="' + esc(prefs.name) + '" autocomplete="given-name"></label>' +
+    '<label>Domyślna przerwa dla nowych sesji (s)<input name="rest" required type="number" min="0" max="600" value="' +
+    prefs.rest + '"></label><label class="check-label"><input name="autoRest" type="checkbox"' +
+    (prefs.autoRest ? ' checked' : '') + '> Włączaj minutnik po zaliczeniu serii</label>' +
+    '<label class="check-label"><input name="sound" type="checkbox"' + (prefs.sound ? ' checked' : '') +
+    '> Dźwięk po zakończeniu przerwy</label><button class="btn primary" type="submit">Zapisz ustawienia</button></form></section>' +
+    '<section class="card note"><h2>Dane treningowe</h2><p>Treningi są zapisane lokalnie na tym urządzeniu.</p>' +
+    '<div class="actions after">' + button('Pobierz kopię JSON','export',[],'secondary') +
+    button('Wczytaj kopię','import',[],'secondary') + '</div><input id="import-file" type="file" accept=".json,application/json" hidden>' +
+    '<h2 class="after">GymLog na telefonie</h2><p>Otwórz aplikację przez HTTPS i użyj polecenia instalacji w menu przeglądarki.</p>' +
+    (ui.install ? '<div class="after">' + button('Zainstaluj GymLog','install',[],'secondary') + '</div>' : '') +
+    '</section></div>';
+}
+
+export function renderPage(state, ui, catalog) {
+  const find = id => catalog.find(exercise => exercise.id === id);
+  const pages = {
+    home: () => home(state), plans: () => plans(state), editor: () => editor(ui,find),
+    schedule: () => scheduleView(state,ui),
+    workout: () => workout(state,ui,find), search: () => search(state,ui,catalog),
+    history: () => history(state,ui,catalog), summary: () => summary(state,ui,find,catalog),
+    'history-edit': () => historyEditor(ui,find),
+    exercise: () => exerciseDetails(state,ui,find), progress: () => progress(state,catalog),
+    settings: () => settings(state,ui)
+  };
+  return layout(state,ui,pages[ui.page]());
+}

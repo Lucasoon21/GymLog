@@ -1,0 +1,202 @@
+export const STORAGE_KEY = 'gymlog.data.v1';
+export const MAX_SETS = 20;
+export const MAX_WEIGHT = 2000;
+export const MAX_REPS = 999;
+export const MAX_REST = 600;
+
+export const uid = () => globalThis.crypto?.randomUUID?.() ??
+  Date.now().toString(36) + '-' + Math.random().toString(36).slice(2);
+export const number = (value, min, max) => typeof value === 'number' &&
+  Number.isFinite(value) && value >= min && value <= max;
+const integer = (value, min, max) => Number.isInteger(value) && number(value, min, max);
+const string = (value, max = 120) => typeof value === 'string' && value.length <= max;
+const id = value => string(value) && value.length > 0;
+const date = value => integer(value, 0, 8.64e15);
+const list = (value, validates) => Array.isArray(value) && value.every(validates);
+const unique = (values, key) => new Set(values.map(value => value[key])).size === values.length;
+const setValid = set => set && typeof set.done === 'boolean' &&
+  (set.kg === null ? !set.done : number(set.kg, 0, MAX_WEIGHT)) &&
+  (set.reps === null ? !set.done : integer(set.reps, 1, MAX_REPS));
+const targetsValid = row => (row.targetReps == null || integer(row.targetReps, 1, MAX_REPS)) &&
+  (row.startKg == null || number(row.startKg, 0, MAX_WEIGHT));
+const exerciseValid = row => row && id(row.key) && id(row.id) && targetsValid(row) &&
+  list(row.sets, setValid) && row.sets.length > 0 && row.sets.length <= MAX_SETS;
+const itemValid = row => row && id(row.key) && id(row.id) && integer(row.count, 1, MAX_SETS) && targetsValid(row);
+const planValid = plan => plan && id(plan.id) && id(plan.name) &&
+  integer(plan.rest, 0, MAX_REST) && list(plan.items, itemValid) && unique(plan.items, 'key');
+const customValid = exercise => exercise && id(exercise.id) && id(exercise.name) &&
+  id(exercise.group) && id(exercise.equipment) && string(exercise.description, 1000);
+const goalValid = goal => goal && id(goal.id) && number(goal.kg, 0.1, MAX_WEIGHT);
+const sessionValid = session => session && id(session.id) && id(session.name) &&
+  (session.planId === null || id(session.planId)) && date(session.startedAt) &&
+  string(session.notes, 1000) && integer(session.rest, 0, MAX_REST) &&
+  (session.restUntil === null || date(session.restUntil)) &&
+  list(session.exercises, exerciseValid) && unique(session.exercises, 'key');
+const historyValid = session => sessionValid(session) && date(session.endedAt) &&
+  session.endedAt >= session.startedAt && session.exercises.length > 0 &&
+  session.exercises.every(exercise => exercise.sets.every(set => set.done));
+
+export function blankState() {
+  return {
+    version: 1,
+    plans: [
+      { id: 'upper', name: 'Góra ciała A', rest: 90, items: ['bench','row','shoulder','pull','dip'].map(id => ({ id, key: uid(), count: 3 })) },
+      { id: 'lower', name: 'Dół ciała B', rest: 120, items: ['squat','rdl','leg'].map(id => ({ id, key: uid(), count: 3 })) }
+    ],
+    history: [],
+    schedule: Array(7).fill(null),
+    active: null,
+    favorites: [],
+    recent: [],
+    custom: [],
+    goals: [],
+    settings: { name: '', rest: 90, autoRest: true, sound: false, onboarded: false }
+  };
+}
+
+export function parseBackup(text, builtInIds) {
+  const state = JSON.parse(text);
+  if (!state || state.version !== 1 || !list(state.plans, planValid) ||
+      !list(state.history, historyValid) || (state.active !== null && !sessionValid(state.active)) ||
+      !list(state.favorites, id) || !list(state.recent, id) ||
+      !list(state.custom, customValid) || !list(state.goals, goalValid) ||
+      !state.settings || !string(state.settings.name) || !integer(state.settings.rest, 0, MAX_REST) ||
+      typeof state.settings.autoRest !== 'boolean' || typeof state.settings.sound !== 'boolean' ||
+      typeof state.settings.onboarded !== 'boolean' ||
+      !unique(state.plans, 'id') || !unique(state.history, 'id') ||
+      !unique(state.custom, 'id') || !unique(state.goals, 'id')) {
+    throw new Error('Plik nie jest prawidłową kopią GymLog.');
+  }
+  const planIds = new Set(state.plans.map(plan => plan.id));
+  if (state.schedule !== undefined &&
+      (!list(state.schedule, value => value === null || planIds.has(value)) || state.schedule.length !== 7)) {
+    throw new Error('Harmonogram w kopii zawiera nieznany plan lub nieprawidłowe dni.');
+  }
+  const known = new Set([...builtInIds, ...state.custom.map(exercise => exercise.id)]);
+  if (known.size !== builtInIds.length + state.custom.length ||
+      state.history.some(session => session.id === state.active?.id)) {
+    throw new Error('Kopia zawiera powtórzone identyfikatory.');
+  }
+  const references = [
+    ...state.favorites, ...state.recent, ...state.goals.map(goal => goal.id),
+    ...state.plans.flatMap(plan => plan.items.map(item => item.id)),
+    ...state.history.flatMap(session => session.exercises.map(exercise => exercise.id)),
+    ...(state.active?.exercises.map(exercise => exercise.id) || [])
+  ];
+  if (references.some(exerciseId => !known.has(exerciseId))) {
+    throw new Error('W kopii brakuje ćwiczenia użytego w treningu.');
+  }
+  return state;
+}
+
+export function loadState(storage, builtInIds) {
+  const raw = storage.getItem(STORAGE_KEY);
+  return raw ? parseBackup(raw, builtInIds) : blankState();
+}
+
+export const setVolume = set => (set.kg ?? 0) * (set.reps ?? 0);
+export function sessionStats(session) {
+  const sets = session.exercises.flatMap(exercise => exercise.sets).filter(set => set.done);
+  return {
+    count: sets.length,
+    target: session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0),
+    reps: sets.reduce((total, set) => total + set.reps, 0),
+    volume: sets.reduce((total, set) => total + setVolume(set), 0)
+  };
+}
+
+export function lastSets(history, exerciseId) {
+  const latest = [...history].sort((a, b) => b.endedAt - a.endedAt)
+    .find(session => session.exercises.some(row => row.id === exerciseId));
+  return latest?.exercises.find(row => row.id === exerciseId).sets ?? [];
+}
+
+export function newExercise(history, exerciseId, count, { targetReps = null, startKg = null } = {}) {
+  const previous = lastSets(history, exerciseId);
+  return {
+    id: exerciseId,
+    key: uid(),
+    ...(targetReps === null ? {} : { targetReps }),
+    ...(startKg === null ? {} : { startKg }),
+    sets: Array.from({ length: count }, (_, index) => {
+      const set = previous[index];
+      return { kg: set?.kg ?? startKg, reps: set?.reps ?? targetReps, done: false };
+    })
+  };
+}
+
+export function newSession(state, plan, now = Date.now()) {
+  return {
+    id: uid(), planId: plan?.id ?? null, name: plan?.name ?? 'Trening dowolny',
+    startedAt: now, restUntil: null, rest: plan?.rest ?? state.settings.rest, notes: '',
+    exercises: plan?.items.map(item => newExercise(state.history, item.id, item.count, item)) ?? []
+  };
+}
+
+export function snapshot(session, endedAt = Date.now()) {
+  const exercises = session.exercises.map(exercise => ({
+    ...exercise, sets: exercise.sets.filter(set => set.done).map(set => ({ ...set }))
+  })).filter(exercise => exercise.sets.length);
+  return exercises.length ? { ...session, endedAt: Math.max(endedAt, session.startedAt), restUntil: null, exercises } : null;
+}
+
+export function planFrom(session, suffix = ' – kopia') {
+  return {
+    id: uid(), name: session.name.slice(0, 120 - suffix.length) + suffix, rest: session.rest,
+    items: session.exercises.map(({ id, sets, targetReps, startKg }) => ({
+      id, count: sets.length, key: uid(),
+      ...(targetReps == null ? {} : { targetReps }),
+      ...(startKg == null ? {} : { startKg })
+    }))
+  };
+}
+
+export function exerciseHistory(history, exerciseId) {
+  return history.flatMap(session => {
+    const sets = session.exercises.filter(row => row.id === exerciseId).flatMap(row => row.sets);
+    return sets.length ? [{ id: session.id, end: session.endedAt, sets,
+      peak: Math.max(...sets.map(set => set.kg)), volume: sets.reduce((sum, set) => sum + setVolume(set), 0) }] : [];
+  }).sort((a, b) => a.end - b.end);
+}
+
+export function personalBest(history, exerciseId) {
+  return exerciseHistory(history, exerciseId).reduce((max, entry) => Math.max(max, entry.peak), 0);
+}
+
+export function dayKey(timestamp) {
+  const day = new Date(timestamp);
+  return [day.getFullYear(), day.getMonth() + 1, day.getDate()].join('-');
+}
+
+export function currentWeek(now = Date.now()) {
+  const monday = new Date(now);
+  monday.setHours(0, 0, 0, 0);
+  monday.setDate(monday.getDate() - (monday.getDay() + 6) % 7);
+  return Array.from({ length: 7 }, (_, index) => {
+    const day = new Date(monday);
+    day.setDate(day.getDate() + index);
+    return day;
+  });
+}
+
+export function scheduledWeek(state, offset = 0, now = Date.now()) {
+  const reference = new Date(now);
+  reference.setDate(reference.getDate() + offset * 7);
+  const plans = new Map(state.plans.map(plan => [plan.id,plan]));
+  const sessions = new Map();
+  for (const session of state.history) {
+    const key = dayKey(session.endedAt);
+    if (!sessions.has(key)) sessions.set(key,[]);
+    sessions.get(key).push(session);
+  }
+  return currentWeek(reference.getTime()).map((date,index) => {
+    const plan = plans.get(state.schedule?.[index]) ?? null;
+    const workouts = (sessions.get(dayKey(date.getTime())) ?? []).sort((a,b) => b.endedAt-a.endedAt);
+    return { date,plan,workouts,completed:Boolean(plan && workouts.some(session => session.planId === plan.id)) };
+  });
+}
+
+export function normalize(value) {
+  return value.toLocaleLowerCase('pl').replaceAll('ł', 'l')
+    .normalize('NFD').replace(/\p{Diacritic}/gu, '').trim();
+}

@@ -1,0 +1,74 @@
+import assert from 'node:assert/strict';
+import test from 'node:test';
+import { builtInIds } from '../public/catalog.js';
+import {
+  blankState, currentWeek, exerciseHistory, newSession, normalize, parseBackup,
+  personalBest, planFrom, sessionStats, snapshot
+} from '../public/domain.js';
+
+function recordedWorkout(start = 1000) {
+  const state = blankState();
+  const session = newSession(state, state.plans[0], start);
+  session.exercises[0].sets[0] = { kg: 72.5, reps: 8, done: true };
+  session.exercises[0].sets[1] = { kg: 70, reps: 9, done: false };
+  return { state, session, saved: snapshot(session, start + 50000) };
+}
+
+test('saving keeps only checked sets and the snapshot is independent of the draft', () => {
+  const { session, saved } = recordedWorkout();
+  assert.equal(sessionStats(session).target, 15);
+  assert.deepEqual(sessionStats(saved), { count: 1, target: 1, reps: 8, volume: 580 });
+  assert.equal(saved.exercises.length, 1);
+  session.exercises[0].sets[0].kg = 200;
+  assert.equal(saved.exercises[0].sets[0].kg, 72.5);
+});
+
+test('a session restores past values as suggestions and honours the planned set count', () => {
+  const { state, saved } = recordedWorkout();
+  state.history.push(saved);
+  const next = newSession(state, state.plans[0]);
+  assert.equal(next.exercises[0].sets.length, 3);
+  assert.deepEqual(next.exercises[0].sets[0], { kg: 72.5, reps: 8, done: false });
+  assert.equal(snapshot(next), null);
+  const copy = planFrom(saved);
+  assert.equal(copy.items[0].count, 1);
+  assert.equal(copy.items[0].id, 'bench');
+});
+
+test('progress combines multiple blocks of the same exercise inside one session', () => {
+  const { session } = recordedWorkout();
+  session.exercises.push({
+    key: 'bench-extra',
+    id: 'bench',
+    sets: [{ kg: 75, reps: 6, done: true }]
+  });
+  const saved = snapshot(session, 100000);
+  const entries = exerciseHistory([saved],'bench');
+  assert.equal(entries.length, 1);
+  assert.equal(entries[0].sets.length, 2);
+  assert.equal(entries[0].volume, 1030);
+  assert.equal(personalBest([saved], 'bench'), 75);
+});
+
+test('backup validation accepts a round trip and rejects orphan references and invalid numbers', () => {
+  const { state, saved, session } = recordedWorkout();
+  state.history.push(saved);
+  state.active = newSession(state, null);
+  assert.deepEqual(parseBackup(JSON.stringify(state),builtInIds),state);
+  state.active = session;
+  assert.throws(() => parseBackup(JSON.stringify(state),builtInIds), /powtórzone/);
+  state.active = null;
+  state.history[0].exercises[0].sets[0].reps = 0;
+  assert.throws(() => parseBackup(JSON.stringify(state),builtInIds), /prawidłową/);
+  state.history[0].exercises[0].sets[0].reps = 10;
+  state.plans[0].items[0].id = 'missing';
+  assert.throws(() => parseBackup(JSON.stringify(state),builtInIds), /brakuje ćwiczenia/);
+});
+
+test('Polish exercise search ignores accents and weeks start on Monday', () => {
+  assert.equal(normalize('  Ściąganie DRĄŻKA i wiosłowanie  '),'sciaganie drazka i wioslowanie');
+  const week = currentWeek(new Date(2026,11,13,16).getTime());
+  assert.equal(week[0].getDay(),1);
+  assert.equal(week[0].getDate(),7);
+  assert.equal(week[6].getDate(),13);
+});

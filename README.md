@@ -1,0 +1,59 @@
+# GymLog 0.3.0
+
+GymLog to dziennik siłowni. Możesz przygotować plan, prowadzić trening na żywo i sprawdzać, jak rosną ciężary oraz objętość.
+
+## Uruchomienie bez instalacji
+
+Otwórz plik `GymLog.html` w aktualnym Chrome lub Edge. Cała aplikacja mieści się w tym pliku. Zostaw plik pod tą samą nazwą i w tym samym folderze, żeby przeglądarka mogła odnaleźć lokalny zapis. Jeśli używasz już wersji z localhost, przenieś dane przez **Profil → Pobierz kopię JSON** i **Profil → Wczytaj kopię**.
+
+Gdy zmienisz kod źródłowy, wygeneruj samodzielny plik poleceniem `npm run build:html`.
+
+## Uruchomienie projektu i instalacja PWA
+
+1. Rozpakuj projekt i otwórz terminal w katalogu zawierającym `package.json`.
+2. Uruchom `npm start` z Node.js 20 lub nowszym. Projekt nie wymaga instalowania paczek.
+3. Otwórz [GymLog](http://127.0.0.1:4173/).
+
+Alternatywnie wystarczy uruchomić `node server.mjs`. Port możesz zmienić zmienną środowiskową `GYMLOG_PORT`. Adres localhost działa na komputerze, na którym działa serwer. W przypadku aktualizacji starszej PWA zamknij wszystkie jej karty, uruchom ponownie aplikację i odśwież stronę, aby przeglądarka mogła uruchomić nową wersję pamięci offline.
+
+## Pierwszy trening
+
+1. Kliknij **Plany → Nowy plan** albo wybierz jeden z dwóch gotowych planów.
+2. Dodaj ćwiczenia i ustaw liczbę serii oraz długość przerwy.
+3. Kliknij **Rozpocznij**, wpisz ciężar i powtórzenia, a następnie zaznacz wykonaną serię przyciskiem z haczykiem. W przypadku ćwiczeń z własnym ciężarem w polu kg możesz wpisać 0.
+4. Kliknij **Zakończ → Zapisz trening**. W historii znajdziesz podsumowanie zapisanych serii. W zakładce **Progres** otworzysz wykresy ćwiczeń i ustawisz cele obciążenia.
+
+Bieżąca sesja zapisuje się po każdej edycji. Możesz wyjść na ekran startowy, zamknąć kartę i wrócić do treningu w tej samej przeglądarce. **Zakończ** zapisuje wyłącznie zaliczone serie. Możesz też powtórzyć sesję z wartościami z historii albo skopiować jej układ do planu.
+
+Katalog zawiera 24 ćwiczenia z krótkimi opisami lub instrukcjami techniki. Osiem ćwiczeń z gotowych planów ma mapy mięśni i animowane schematy. W bibliotece możesz dodać własne pozycje i korzystać z filtrów, ulubionych oraz ostatnio używanych ćwiczeń.
+
+## Harmonogram i cele planu
+
+W zakładce **Plany → Harmonogram** kliknij dzień tygodnia i przypisz do niego plan. Ustawienie powtarza się co tydzień. Kalendarz pokazuje zapisane treningi, a licznik zalicza dzień, gdy w danym dniu zapisana została sesja z przypisanego planu. W dniu z przypisanym planem ekran startowy wyświetli go jako pierwszy.
+
+W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórzeń i opcjonalny ciężar startowy. Aplikacja podpowiada wartości z ostatniego zapisu tego ćwiczenia, a w seriach bez wcześniejszego wyniku korzysta z wartości z planu. Cel powtórzeń jest widoczny podczas sesji.
+
+## Praca z historią
+
+- **Historia → Dodaj trening z datą** pozwala wpisać wcześniejszy trening.
+- Otwórz zapis i wybierz **Edytuj trening**, aby poprawić datę, nazwę, notatkę, ćwiczenia lub serie. Po zapisie statystyki i wykresy uwzględnią nowe dane.
+- W historii możesz filtrować po nazwie treningu, ćwiczeniu i okresie. Przycisk **Eksportuj wyniki CSV** pobiera serie z widocznych wyników. Do przywracania danych użyj kopii JSON.
+- W szczegółach ćwiczenia starsze wyniki znajdziesz pod strzałkami przy wykresie, gdy ćwiczenie ma ponad 12 zapisanych sesji.
+
+## Dane i instalacja
+
+Wersja 0.3.0 jest aplikacją webową PWA działającą lokalnie. Dane należą do konkretnej przeglądarki i adresu aplikacji. Zmiana portu, otwarcie na drugim urządzeniu lub tryb prywatny oznacza osobny zestaw danych. W **Profilu** możesz pobrać i wczytać kopię JSON.
+
+Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym otwarciu przez localhost lub HTTPS. Do instalacji na telefonie udostępnij katalog `public` przez HTTPS, otwórz go w przeglądarce telefonu i wybierz dodanie do ekranu głównego lub instalację w menu. Dźwięk minutnika działa w otwartej aplikacji, jeśli przeglądarka zezwoliła na odtwarzanie dźwięku. Dane założone w starszej makiecie HTML i dane aplikacji mają osobne formaty.
+
+## Kod
+
+- `public/domain.js` – stan, walidacja kopii, dane treningu, statystyki.
+- `public/journal.js` – edycja historii, filtry i eksport CSV.
+- `public/catalog.js` – ćwiczenia i ilustracje techniki.
+- `public/view.js` – widoki.
+- `public/app.js` – nawigacja, formularze i zapis lokalny.
+- `public/sw.js` – powłoka offline.
+- `server.mjs` – lokalny serwer plików statycznych.
+
+Uruchom testy logiki poleceniem `npm test`.

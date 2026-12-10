@@ -1,0 +1,759 @@
+import { builtIn, builtInIds, esc, ic, motionArt, technique } from './catalog.js';
+import {
+  blankState, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
+  normalize, parseBackup, personalBest, planFrom, sessionStats, snapshot, STORAGE_KEY, uid
+} from './domain.js';
+import {
+  action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
+} from './view.js';
+
+import { dateInput, editedWorkout, historyCsv, historyMatches, parseSetValue } from './journal.js';
+
+const root = document.querySelector('#app');
+const dialog = document.querySelector('#dialog');
+const toast = document.querySelector('#toast');
+let raw = null;
+let state;
+let readError = false;
+try {
+  raw = localStorage.getItem(STORAGE_KEY);
+  state = loadState(localStorage,builtInIds);
+} catch {
+  state = blankState();
+  readError = true;
+}
+
+const ui = {
+  page: state.active ? 'workout' : 'home', stack: [], draft: null, baseline: null,
+  editing: false, query: '', group: '', filter: 'all', searchTarget: null,
+  historyQuery: '', historyDays: 0, weekOffset: 0, scheduleDay: 0, historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
+  metric: 'weight', trendPage: 0, trendSession: null, selectedSession: null, install: null
+};
+let toastTimeout;
+let audio;
+let restSeen = restSeconds(state.active) ? state.active.restUntil : null;
+let confirmed;
+const catalog = () => [...builtIn,...state.custom];
+const findExercise = id => catalog().find(exercise => exercise.id === id);
+const findRow = key => state.active?.exercises.find(row => row.key === key);
+
+function notify(message) {
+  clearTimeout(toastTimeout);
+  toast.textContent = message;
+  toast.hidden = false;
+  toastTimeout = setTimeout(() => { toast.hidden = true; },4000);
+}
+
+function commit(update, restore = false) {
+  if (readError && !restore) {
+    notify('Otwórz Profil i wczytaj poprawną kopię danych.');
+    return false;
+  }
+  try {
+    const current = localStorage.getItem(STORAGE_KEY);
+    if (current !== raw) {
+      notify('Dane zmieniły się w innej karcie. Odśwież tę kartę.');
+      return false;
+    }
+    const next = structuredClone(state);
+    const replacement = update(next) ?? next;
+    const serialized = JSON.stringify(replacement);
+    localStorage.setItem(STORAGE_KEY,serialized);
+    state = replacement;
+    raw = serialized;
+    readError = false;
+    return true;
+  } catch {
+    notify('Zapis się nie udał. Sprawdź dostęp do pamięci przeglądarki.');
+    return false;
+  }
+}
+
+function render() {
+  root.innerHTML = renderPage(state,ui,catalog());
+  if (readError) {
+    root.querySelector('#main').insertAdjacentHTML('afterbegin',
+      '<p class="storage-warning" role="alert">Nie można odczytać danych. Kopię możesz wczytać w Profilu.</p>');
+  }
+}
+
+function show(page, push = false, details = {}) {
+  if (push) ui.stack.push({
+    page: ui.page, exerciseId: ui.exerciseId, detailTab: ui.detailTab,
+    trendSession: ui.trendSession, trendPage: ui.trendPage, metric: ui.metric, selectedSession: ui.selectedSession,
+    scroll: window.scrollY, trigger: document.activeElement?.dataset.action,
+    args: document.activeElement?.dataset.args
+  });
+  else ui.stack = [];
+  Object.assign(ui,{ page },details);
+  render();
+  window.scrollTo(0,0);
+  (page === 'search' ? root.querySelector('#query') : root.querySelector('#main'))?.focus({ preventScroll:true });
+}
+
+function back() {
+  const prior = ui.stack.pop();
+  if (!prior) {
+    show('home');
+    return;
+  }
+  const { scroll, trigger, args, ...route } = prior;
+  Object.assign(ui,route);
+  render();
+  window.scrollTo(0,scroll);
+  const control = [...root.querySelectorAll('[data-action]')].find(el =>
+    el.dataset.action === trigger && el.dataset.args === args);
+  (control ?? root.querySelector('#main'))?.focus({ preventScroll:true });
+}
+
+function modal(title, content) {
+  dialog.innerHTML = '<header class="spread"><h2 id="dialog-title">' + esc(title) + '</h2><button class="icon" type="button" aria-label="Zamknij" ' +
+    action('close-dialog') + '>' + ic('close') + '</button></header>' + content;
+  if (!dialog.open) dialog.showModal();
+  (dialog.querySelector('input:not([type=hidden])') ?? dialog.querySelector('button'))?.focus();
+}
+
+function confirm(title, message, label, callback, danger = true) {
+  confirmed = callback;
+  modal(title,'<p>' + esc(message) + '</p><div class="actions after">' +
+    button('Anuluj','close-dialog') + button(label,'confirm',[],danger ? 'danger' : 'primary') + '</div>');
+}
+
+function navigate(page) {
+  if (ui.historyDraft && page !== 'history-edit') {
+    leaveHistoryEditor(page);
+    return;
+  }
+  if (ui.draft && ui.page !== page && JSON.stringify(ui.draft) !== ui.baseline) {
+    confirm('Opuścić edytor?','Zmiany w planie przepadną.','Odrzuć zmiany',() => {
+      ui.draft = null;
+      show(page);
+    });
+    return;
+  }
+  if (page !== 'editor') ui.draft = null;
+  show(page);
+}
+
+function openSchedule(day = (new Date().getDay()+6)%7) {
+  ui.weekOffset = 0;
+  ui.scheduleDay = day;
+  navigate('schedule');
+}
+
+function draftPlan(planId) {
+  const plan = state.plans.find(item => item.id === planId);
+  ui.draft = plan ? structuredClone(plan) : { name:'', rest:state.settings.rest, id:uid(), items:[] };
+  ui.baseline = JSON.stringify(ui.draft);
+  ui.editing = Boolean(plan);
+  show('editor');
+}
+
+function openSearch(target) {
+  ui.searchTarget = target ?? null;
+  ui.query = '';
+  ui.filter = 'all';
+  ui.group = '';
+  show('search',true);
+}
+
+function start(plan, template = null) {
+  if (state.active) {
+    confirm('Masz aktywny trening','Otwórz bieżącą sesję. Nową rozpoczniesz po jej zakończeniu.','Wznów trening',
+      () => show('workout'),false);
+    return;
+  }
+  if (plan && !plan.items.length) {
+    notify('Dodaj ćwiczenia do planu.');
+    return;
+  }
+  const session = newSession(state,plan);
+  if (template) {
+    session.name = template.name;
+    session.planId = template.planId;
+    session.exercises = session.exercises.map((row,index) => ({
+      ...row, sets: template.exercises[index].sets.map(set => ({ ...set, done:false }))
+    }));
+  }
+  if (commit(data => { data.active = session; })) {
+    ui.focusKey = null;
+    show('workout');
+  }
+}
+
+function reorder(items,index,offset) {
+  const target = index + offset;
+  if (target >= 0 && target < items.length) [items[index],items[target]] = [items[target],items[index]];
+}
+
+function pick(exerciseId,count) {
+  if (ui.searchTarget === 'plan' && ui.draft) {
+    ui.draft.items.push({ id:exerciseId, count, key:uid() });
+  } else if (ui.searchTarget === 'history' && ui.historyDraft) {
+    ui.historyDraft.exercises.push({
+      id:exerciseId,key:uid(),sets:Array.from({ length:count },() => ({ kg:null,reps:null,done:true }))
+    });
+  } else if (ui.searchTarget === 'workout' && state.active) {
+    const exercise = newExercise(state.history,exerciseId,count);
+    if (!commit(data => {
+      data.active.exercises.push(exercise);
+      data.recent = [exerciseId,...data.recent.filter(id => id !== exerciseId)].slice(0,24);
+    })) return;
+  } else return;
+  dialog.close();
+  back();
+}
+
+function readSet(key,index) {
+  const row = findRow(key);
+  const set = row?.sets[index];
+  if (!set) return null;
+  const fields = [...root.querySelectorAll('[data-set]')].filter(el =>
+    el.dataset.key === key && Number(el.dataset.index) === index);
+  if (fields.length !== 2 || set.done) return { ...set };
+  return Object.fromEntries([...fields.map(el => [el.dataset.set,parseSetValue(el.value,el.dataset.set)]),['done',false]]);
+}
+
+function unlockSound() {
+  if (!state.settings.sound || !window.AudioContext) return;
+  try {
+    audio ??= new AudioContext();
+    if (audio.state === 'suspended') void audio.resume().catch(() => {});
+  } catch {
+    audio = undefined;
+  }
+}
+
+function toggleSet(key,index) {
+  const current = readSet(key,index);
+  if (!current) return;
+  const done = !current.done;
+  if (done && (current.kg === null || current.reps === null)) {
+    notify('Podaj ciężar (0–2000 kg) i liczbę powtórzeń (1–999).');
+    const inputs = [...root.querySelectorAll('[data-set]')].filter(el => el.dataset.key === key && Number(el.dataset.index) === index);
+    inputs.find(el => current[el.dataset.set] === null)?.focus();
+    return;
+  }
+  const exerciseId = findRow(key).id;
+  const best = personalBest(state.history,exerciseId);
+  const liveBest = Math.max(0,...state.active.exercises.filter(row => row.id === exerciseId)
+    .flatMap(row => row.sets.filter(set => set.done).map(set => set.kg)));
+  if (commit(data => {
+    const active = data.active;
+    active.exercises.find(row => row.key === key).sets[index] = { ...current,done };
+    if (done) {
+      if (data.settings.autoRest && active.rest > 0) active.restUntil = Date.now() + active.rest*1000;
+      data.recent = [exerciseId,...data.recent.filter(id => id !== exerciseId)].slice(0,24);
+    }
+  })) {
+    restSeen = state.active.restUntil;
+    unlockSound();
+    render();
+    if (done && best > 0 && current.kg > Math.max(best,liveBest)) {
+      notify('Nowy rekord · ' + fmt(current.kg) + ' kg');
+    }
+  }
+}
+
+function finish() {
+  const stats = sessionStats(state.active);
+  if (!stats.count) {
+    notify('Zalicz przynajmniej jedną serię, aby zapisać trening.');
+    return;
+  }
+  const unfinished = stats.target - stats.count;
+  confirm('Zapisać trening?', 'Zapiszesz ' + stats.count + ' serii.' +
+    (unfinished ? ' Pominięte serie (' + unfinished + ') nie zostaną zapisane.' : ''),
+  'Zapisz trening',() => {
+    const session = snapshot(state.active);
+    if (session && commit(data => { data.history.unshift(session); data.active = null; })) {
+      ui.selectedSession = session.id;
+      ui.focusKey = null;
+      show('summary');
+      notify('Trening zapisany');
+    }
+  },false);
+}
+
+function setRest(seconds) {
+  if (commit(data => { data.active.restUntil = seconds > 0 ? Date.now() + seconds*1000 : null; })) {
+    restSeen = state.active.restUntil;
+    unlockSound();
+    updateDock();
+  }
+}
+
+function updateDock() {
+  const target = root.querySelector('#dock-content');
+  if (target) target.innerHTML = dock(state,ui);
+}
+
+function tick() {
+  if (!state.active) {
+    restSeen = null;
+    return;
+  }
+  const clock = root.querySelector('[data-workout-clock]');
+  if (clock) clock.textContent = timer(duration(state.active));
+  const seconds = restSeconds(state.active);
+  const rest = root.querySelector('[data-rest-clock]');
+  if (rest && seconds) rest.textContent = timer(seconds);
+  if (rest && !seconds) updateDock();
+  const expandedClock = dialog.querySelector('[data-rest-expanded]');
+  if (dialog.open && expandedClock) {
+    expandedClock.textContent = timer(seconds);
+    if (!seconds) dialog.close();
+  }
+  if (!seconds && restSeen) {
+    restSeen = null;
+    if (audio && state.settings.sound && audio.state === 'running') {
+      const oscillator = audio.createOscillator();
+      const gain = audio.createGain();
+      oscillator.frequency.value = 650;
+      gain.gain.setValueAtTime(0.12,audio.currentTime);
+      gain.gain.exponentialRampToValueAtTime(0.001,audio.currentTime+0.38);
+      oscillator.connect(gain).connect(audio.destination);
+      oscillator.start();
+      oscillator.stop(audio.currentTime+0.4);
+    }
+    notify('Przerwa zakończona');
+  }
+}
+
+function downloadFile(contents, mime, filename) {
+  const blob = new Blob([contents],{ type:mime });
+  const url = URL.createObjectURL(blob);
+  const download = document.createElement('a');
+  download.href = url;
+  download.download = filename;
+  download.click();
+  setTimeout(() => URL.revokeObjectURL(url),2000);
+}
+
+function exportData() {
+  downloadFile(readError && raw ? raw : JSON.stringify(state,null,2),'application/json',
+    'GymLog-kopia-' + dateInput(Date.now()) + '.json');
+}
+
+function matchedHistory() {
+  return historyMatches(state.history,catalog(),ui.historyQuery,ui.historyDays);
+}
+
+function redrawHistory() {
+  root.querySelector('#history-results').innerHTML = historyResults(matchedHistory());
+}
+
+function editHistory(id) {
+  const existing = state.history.find(session => session.id === id);
+  if (id && !existing) return;
+  const draft = existing ? structuredClone(existing) : { ...newSession(state,null),name:'' };
+  draft.date = dateInput(draft.endedAt ?? Date.now());
+  ui.historyDraft = draft;
+  ui.historyBaseline = JSON.stringify(draft);
+  show('history-edit',false,{ selectedSession:id });
+}
+
+function leaveHistoryEditor(page) {
+  const leave = () => {
+    ui.historyDraft = null;
+    ui.historyBaseline = null;
+    show(page);
+  };
+  if (JSON.stringify(ui.historyDraft) === ui.historyBaseline) leave();
+  else confirm('Odrzucić zmiany?','Edycja treningu nie została zapisana.','Odrzuć zmiany',leave);
+}
+
+function changeHistoryRow(key, change) {
+  const row = ui.historyDraft?.exercises.find(item => item.key === key);
+  if (!row) return;
+  change(row);
+  render();
+}
+
+function saveHistoryDraft() {
+  let session;
+  try {
+    session = editedWorkout(ui.historyDraft);
+  } catch (error) {
+    notify(error.message);
+    return;
+  }
+  if (!session) return;
+  if (commit(data => {
+    const index = data.history.findIndex(item => item.id === session.id);
+    if (index >= 0) data.history[index] = session;
+    else data.history.unshift(session);
+  })) {
+    ui.historyDraft = null;
+    ui.historyBaseline = null;
+    show('summary',false,{ selectedSession:session.id });
+    notify('Trening zapisany');
+  }
+}
+
+async function importData(file) {
+  if (!file) return;
+  try {
+    if (file.size > 10 * 1024 * 1024) throw new Error('Wybierz kopię o rozmiarze do 10 MB.');
+    const data = parseBackup(await file.text(),builtInIds);
+    confirm('Wczytać kopię GymLog?', 'Kopia zastąpi lokalną historię, plany, ustawienia i bieżący trening. ' +
+      'Znajduje się w niej ' + data.history.length + ' zapisanych treningów.',
+    'Wczytaj i zastąp',() => {
+      if (commit(() => data,true)) {
+        ui.draft = null;
+        ui.historyDraft = null;
+        ui.focusKey = null;
+        restSeen = null;
+        show(data.active ? 'workout' : 'settings');
+        notify('Kopia wczytana');
+      }
+    });
+  } catch (error) {
+    notify(error instanceof SyntaxError ? 'Plik nie jest poprawnym JSON-em.' : error.message);
+  }
+}
+
+function settingsDialog() {
+  modal('Ustawienia treningu','<form id="workout-form" class="flow after"><label>Przerwa (s)' +
+    '<input name="rest" required type="number" min="0" max="' + MAX_REST + '" value="' +
+    state.active.rest + '"></label><label>Nazwa sesji<input name="name" required maxlength="120" value="' +
+    esc(state.active.name) + '"></label><button class="btn primary" type="submit">Zapisz zmiany</button></form>');
+}
+
+function goalDialog(id) {
+  const goal = state.goals.find(item => item.id === id);
+  modal('Cel obciążenia','<form id="goal-form" data-id="' + esc(id) + '" class="flow after"><label>Ciężar docelowy (kg)' +
+    '<input name="kg" type="number" min="0.1" max="' + MAX_WEIGHT + '" step="0.01" required value="' +
+    (goal?.kg ?? '') + '"></label><div class="actions"><button class="btn primary" type="submit">Zapisz cel</button>' +
+    (goal ? button('Usuń cel','remove-goal',[id],'danger') : '') + '</div></form>');
+}
+
+function customDialog() {
+  modal('Własne ćwiczenie','<form id="custom-form" class="flow after"><label>Nazwa<input name="name" required maxlength="120"></label>' +
+    '<label>Partia mięśniowa<input name="group" list="muscle-groups" required maxlength="120"></label><datalist id="muscle-groups">' +
+    [...new Set(catalog().map(item => item.group))].map(group => '<option value="' + esc(group) + '">').join('') +
+    '</datalist><label>Sprzęt<input name="equipment" required maxlength="120" placeholder="np. Hantle"></label>' +
+    '<label>Opis techniki<textarea name="description" rows="3" maxlength="1000"></textarea></label>' +
+    '<button class="btn primary" type="submit">Dodaj do biblioteki</button></form>');
+}
+
+const actions = {
+  go: navigate,
+  'open-schedule': openSchedule,
+  'schedule-day': day => { ui.scheduleDay = day; render(); },
+  'move-week': direction => { ui.weekOffset += direction; render(); },
+  back,
+  browse: () => openSearch(null),
+  search: openSearch,
+  filter: filter => { ui.filter = filter; render(); },
+  'reset-search': () => { ui.query = ''; ui.filter = 'all'; ui.group = ''; render(); root.querySelector('#query')?.focus(); },
+  'edit-plan': draftPlan,
+  'close-editor': () => navigate('plans'),
+  'move-plan': (index,offset) => { reorder(ui.draft.items,index,offset); render(); },
+  'remove-plan': index => { ui.draft.items.splice(index,1); render(); },
+  'copy-plan': id => {
+    const original = state.plans.find(plan => plan.id === id);
+    if (!original) return;
+    if (commit(data => {
+      data.plans.push({ ...structuredClone(original),id:uid(),name:original.name.slice(0,112)+' – kopia' });
+    })) { render(); notify('Plan skopiowany'); }
+  },
+  'delete-plan': id => confirm('Usunąć plan?','Zapisana historia treningów pozostanie dostępna.','Usuń plan',() => {
+    if (commit(data => {
+      data.plans = data.plans.filter(item => item.id !== id);
+      if (data.schedule) data.schedule = data.schedule.map(planId => planId === id ? null : planId);
+    })) render();
+  }),
+  favorite: id => {
+    if (commit(data => {
+      data.favorites = data.favorites.includes(id) ? data.favorites.filter(item => item !== id) : [...data.favorites,id];
+    })) render();
+  },
+  custom: customDialog,
+  pick: id => modal('Dodaj ćwiczenie','<p>' + esc(findExercise(id).name) +
+    '</p><form id="pick-form" data-id="' + esc(id) + '" class="flow after"><label>Liczba serii' +
+    '<input name="count" type="number" min="1" max="' + MAX_SETS + '" value="3" required></label>' +
+    '<button class="btn primary" type="submit">Dodaj ćwiczenie</button></form>'),
+  start: id => start(state.plans.find(plan => plan.id === id)),
+  repeat: id => {
+    const session = state.history.find(item => item.id === id);
+    if (session) start(planFrom(session,''),session);
+  },
+  'save-template': id => {
+    const session = state.history.find(item => item.id === id);
+    if (!session) return;
+    if (commit(data => { data.plans.push(planFrom(session,' – plan')); })) {
+      notify('Plan zapisany');
+      show('plans');
+    }
+  },
+  'move-workout': (index,offset) => {
+    if (commit(data => { reorder(data.active.exercises,index,offset); })) render();
+  },
+  focus: key => { ui.focusKey = key; render(); window.scrollTo(0,0); },
+  'add-set': key => {
+    const row = findRow(key);
+    if (!row || row.sets.length >= MAX_SETS) return;
+    const last = row.sets.at(-1);
+    if (commit(data => {
+      data.active.exercises.find(item => item.key === key).sets.push({ kg:last.kg,reps:last.reps,done:false });
+    })) render();
+  },
+  'remove-set': (key,index) => {
+    const row = findRow(key);
+    if (!row || row.sets.length <= 1) return;
+    const remove = () => {
+      if (commit(data => { data.active.exercises.find(item => item.key === key).sets.splice(index,1); })) render();
+    };
+    if (row.sets[index]?.done) confirm('Usunąć serię?','Ta seria zostanie usunięta z treningu.','Usuń serię',remove);
+    else remove();
+  },
+  'remove-exercise': key => confirm('Usunąć ćwiczenie?','Usuniesz również wszystkie jego serie w tej sesji.',
+    'Usuń ćwiczenie',() => {
+      if (commit(data => { data.active.exercises = data.active.exercises.filter(row => row.key !== key); })) {
+        if (ui.focusKey === key) ui.focusKey = null;
+        render();
+      }
+    }),
+  'toggle-set': toggleSet,
+  'workout-settings': settingsDialog,
+  'rest-detail': () => modal('Minutnik przerwy','<p class="expanded-clock mono" data-rest-expanded>' +
+    timer(restSeconds(state.active)) + '</p><div class="actions after">' +
+    button('−15 s','rest-add',[-15]) + button('+15 s','rest-add',[15]) +
+    button('Zakończ przerwę','rest-stop',[],'primary','check') + '</div>'),
+  'rest-start': () => setRest(state.active.rest),
+  'rest-stop': () => {
+    setRest(0);
+    if (dialog.open && dialog.querySelector('[data-rest-expanded]')) dialog.close();
+  },
+  'rest-add': seconds => setRest(Math.min(MAX_REST,restSeconds(state.active)+seconds)),
+  finish,
+  discard: () => confirm('Porzucić trening?','Utracisz wszystkie serie i notatki z bieżącej sesji.',
+    'Porzuć trening',() => {
+      if (commit(data => { data.active = null; })) { ui.focusKey = null; show('home'); }
+    }),
+  'edit-history': editHistory,
+  'close-history-edit': () => leaveHistoryEditor(ui.selectedSession ? 'summary' : 'history'),
+  'history-add-set': key => changeHistoryRow(key,row => {
+    if (row.sets.length < MAX_SETS) row.sets.push({ ...row.sets.at(-1) });
+  }),
+  'history-remove-set': (key,index) => changeHistoryRow(key,row => {
+    if (row.sets.length > 1) row.sets.splice(index,1);
+  }),
+  'history-remove-exercise': key => {
+    ui.historyDraft.exercises = ui.historyDraft.exercises.filter(row => row.key !== key);
+    render();
+  },
+  'history-reset': () => { ui.historyQuery = ''; ui.historyDays = 0; render(); },
+  'history-export': () => {
+    const matches = matchedHistory();
+    if (matches.length) downloadFile(historyCsv(matches,catalog()),'text/csv;charset=utf-8',
+      'GymLog-treningi-' + dateInput(Date.now()) + '.csv');
+  },
+  summary: id => show('summary',ui.page === 'schedule',{ selectedSession:id }),
+  'summary-back': () => ui.stack.at(-1)?.page === 'schedule' ? back() : show('history'),
+  'delete-history': id => confirm('Usunąć trening z historii?','Rekordy i wykresy zostaną przeliczone.','Usuń trening',() => {
+    if (commit(data => { data.history = data.history.filter(item => item.id !== id); })) show('history');
+  }),
+  exercise: (id,tab) => show('exercise',true,{
+    exerciseId:id,detailTab:tab,metric:'weight',trendSession:null,trendPage:0
+  }),
+  motion: (id) => {
+    const svg = root.querySelector('.motion-live svg');
+    const control = root.querySelector('[data-action="motion"]');
+    if (!svg || !control) return;
+    const running = control.getAttribute('aria-pressed') === 'true';
+    control.setAttribute('aria-pressed',String(!running));
+    control.lastChild.textContent = running ? 'Pokaż ruch' : 'Zatrzymaj ruch';
+    if (running) return;
+    const start = performance.now();
+    const frame = timestamp => {
+      if (!svg.isConnected || control.getAttribute('aria-pressed') !== 'true') return;
+      const progress = (1 - Math.cos((timestamp-start) / 1600 * Math.PI)) / 2;
+      svg.innerHTML = motionArt(technique[id],progress);
+      requestAnimationFrame(frame);
+    };
+    requestAnimationFrame(frame);
+  },
+  'detail-tab': tab => { ui.detailTab = tab; render(); },
+  metric: metric => { ui.metric = metric; render(); },
+  'trend-page': page => { ui.trendPage = page; ui.trendSession = null; render(); },
+  'trend-session': id => { ui.trendSession = id; render(); },
+  goal: goalDialog,
+  'remove-goal': id => {
+    if (commit(data => { data.goals = data.goals.filter(item => item.id !== id); })) { dialog.close(); render(); }
+  },
+  export: exportData,
+  import: () => root.querySelector('#import-file')?.click(),
+  install: async () => {
+    const prompt = ui.install;
+    ui.install = null;
+    if (prompt) await prompt.prompt();
+    render();
+  },
+  'close-dialog': () => { confirmed = undefined; dialog.close(); },
+  confirm: () => {
+    const callback = confirmed;
+    confirmed = undefined;
+    dialog.close();
+    callback?.();
+  }
+};
+
+document.addEventListener('click',event => {
+  const control = event.target.closest('[data-action]');
+  if (!control || !Object.hasOwn(actions,control.dataset.action)) return;
+  const run = actions[control.dataset.action];
+  if (run) run(...JSON.parse(control.dataset.args));
+});
+
+document.addEventListener('input',event => {
+  const el = event.target;
+  if (el.id === 'query') {
+    ui.query = el.value;
+    root.querySelector('#search-results').innerHTML = searchResults(state,ui,catalog());
+  } else if (el.id === 'history-query') {
+    ui.historyQuery = el.value;
+    redrawHistory();
+  } else if (ui.historyDraft && el.form?.id === 'history-edit-form') {
+    if (el.dataset.historySet) {
+      const row = ui.historyDraft.exercises.find(item => item.key === el.dataset.row);
+      const field = el.dataset.historySet;
+      row.sets[Number(el.dataset.index)][field] = el.value;
+      el.setAttribute('aria-invalid',String(parseSetValue(el.value,field) === null));
+    } else if (['name','date','notes'].includes(el.name)) {
+      ui.historyDraft[el.name] = el.value;
+    }
+  } else if (el.dataset.set && findRow(el.dataset.key)) {
+    const field = el.dataset.set;
+    const value = parseSetValue(el.value,field);
+    const index = Number(el.dataset.index);
+    const set = findRow(el.dataset.key).sets[index];
+    el.setAttribute('aria-invalid',String(value === null && Boolean(el.value.trim())));
+    if (!set.done && set[field] !== value) commit(data => {
+      data.active.exercises.find(row => row.key === el.dataset.key).sets[index][field] = value;
+    });
+  } else if (el.id === 'workout-notes') {
+    commit(data => { data.active.notes = el.value; });
+  } else if (ui.draft && el.form?.id === 'plan-form') {
+    if (el.name === 'plan-name') ui.draft.name = el.value;
+    if (el.name === 'plan-rest') ui.draft.rest = el.value;
+    if (el.dataset.planCount) ui.draft.items.find(item => item.key === el.dataset.planCount).count = el.value;
+    if (el.dataset.planField) {
+      const row = ui.draft.items.find(item => item.key === el.dataset.key);
+      row[el.dataset.planField] = el.value;
+    }
+  }
+});
+
+document.addEventListener('change',event => {
+  const el = event.target;
+  if (el.id === 'group') {
+    ui.group = el.value;
+    root.querySelector('#search-results').innerHTML = searchResults(state,ui,catalog());
+  } else if (el.id === 'schedule-plan') {
+    const planId = el.value || null;
+    const saved = commit(data => {
+      data.schedule ??= Array(7).fill(null);
+      data.schedule[ui.scheduleDay] = planId;
+    });
+    render();
+    root.querySelector('#schedule-plan')?.focus();
+    if (saved) notify('Harmonogram zapisany');
+  } else if (el.id === 'history-days') {
+    ui.historyDays = Number(el.value);
+    redrawHistory();
+  } else if (el.id === 'import-file') {
+    void importData(el.files[0]);
+    el.value = '';
+  }
+});
+
+document.addEventListener('submit',event => {
+  const form = event.target;
+  event.preventDefault();
+  const values = new FormData(form);
+  const get = name => String(values.get(name) ?? '').trim();
+  if (form.id === 'plan-form') {
+    const name = get('plan-name');
+    if (!name || !ui.draft.items.length) {
+      notify('Podaj nazwę planu i dodaj przynajmniej jedno ćwiczenie.');
+      return;
+    }
+    const items = ui.draft.items.map(item => ({
+      ...item,count:Number(item.count),
+      targetReps:parseSetValue(item.targetReps,'reps'),startKg:parseSetValue(item.startKg,'kg')
+    }));
+    if (ui.draft.items.some((item,index) =>
+      (String(item.startKg ?? '').trim() && items[index].startKg === null) ||
+      (String(item.targetReps ?? '').trim() && items[index].targetReps === null))) {
+      notify('Podaj ciężar od 0 do 2000 kg i od 1 do 999 powtórzeń lub zostaw pola puste.');
+      return;
+    }
+    const plan = { ...ui.draft,name,rest:Number(get('plan-rest')),items };
+    if (commit(data => {
+      const index = data.plans.findIndex(item => item.id === plan.id);
+      if (index >= 0) data.plans[index] = plan;
+      else data.plans.push(plan);
+    })) { ui.draft = null; show('plans'); notify('Plan zapisany'); }
+  } else if (form.id === 'history-edit-form') {
+    saveHistoryDraft();
+  } else if (form.id === 'pick-form') {
+    pick(form.dataset.id,Number(get('count')));
+  } else if (form.id === 'settings-form') {
+    if (commit(data => {
+      data.settings = { ...data.settings,name:get('name'),rest:Number(get('rest')),
+        autoRest:values.has('autoRest'),sound:values.has('sound'),onboarded:true };
+    })) { unlockSound(); render(); notify('Ustawienia zapisane'); }
+  } else if (form.id === 'workout-form') {
+    if (!get('name')) { notify('Podaj nazwę sesji.'); return; }
+    if (commit(data => {
+      data.active.rest = Number(get('rest'));
+      data.active.name = get('name');
+    })) { dialog.close(); render(); }
+  } else if (form.id === 'goal-form') {
+    const goal = { id:form.dataset.id,kg:Number(get('kg')) };
+    if (commit(data => { data.goals = [...data.goals.filter(item => item.id !== goal.id),goal]; })) {
+      dialog.close();
+      render();
+    }
+  } else if (form.id === 'custom-form') {
+    const item = { id:uid(),name:get('name'),group:get('group'),equipment:get('equipment'),description:get('description') };
+    if (!item.name || !item.group || !item.equipment) { notify('Uzupełnij nazwę, partię i sprzęt.'); return; }
+    if (catalog().some(exercise => normalize(exercise.name) === normalize(item.name))) {
+      notify('Ćwiczenie o tej nazwie jest już w bibliotece.');
+      return;
+    }
+    if (commit(data => { data.custom.push(item); })) {
+      dialog.close();
+      ui.query = item.name;
+      ui.group = '';
+      ui.filter = 'all';
+      render();
+      notify('Ćwiczenie dodane');
+    }
+  }
+});
+
+dialog.addEventListener('cancel',() => { confirmed = undefined; });
+
+window.addEventListener('beforeinstallprompt',event => {
+  event.preventDefault();
+  ui.install = event;
+  if (ui.page === 'settings') render();
+});
+
+window.addEventListener('storage',event => {
+  if (event.key === STORAGE_KEY && event.newValue !== raw) {
+    notify('Dane zmieniły się w innej karcie. Odśwież tę kartę przed dalszą edycją.');
+  }
+});
+
+if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
+  navigator.serviceWorker.register('./sw.js').catch(() => {
+    console.warn('Nie udało się przygotować trybu offline.');
+  });
+}
+
+render();
+setInterval(tick,250);
