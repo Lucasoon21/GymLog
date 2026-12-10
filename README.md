@@ -4,13 +4,11 @@ GymLog to dziennik siłowni. Możesz przygotować plan, prowadzić trening na ż
 
 ## Uruchomienie bez instalacji
 
-Otwórz plik `GymLog.html` w aktualnym Chrome lub Edge. Cała aplikacja mieści się w tym pliku. Zostaw plik pod tą samą nazwą i w tym samym folderze, żeby przeglądarka mogła odnaleźć lokalny zapis. Jeśli używasz już wersji z localhost, przenieś dane przez **Profil → Pobierz kopię JSON** i **Profil → Wczytaj kopię**.
-
-Gdy zmienisz kod źródłowy, wygeneruj samodzielny plik poleceniem `npm run build:html`.
+Pobierz plik [`GymLog.html`](GymLog.html) z repozytorium i otwórz go w Chrome lub Edge. Cała aplikacja mieści się w tym pliku. Zostaw plik pod tą samą nazwą i w tym samym folderze, żeby przeglądarka mogła odnaleźć lokalny zapis. Jeśli używasz już wersji z localhost, przenieś dane przez **Profil → Pobierz kopię JSON** i **Profil → Wczytaj kopię**.
 
 ## Uruchomienie projektu i instalacja PWA
 
-1. Rozpakuj projekt i otwórz terminal w katalogu zawierającym `package.json`.
+1. Sklonuj repozytorium przez `git clone https://github.com/Lucasoon21/GymLog.git` lub pobierz je przez **Code → Download ZIP**. Otwórz terminal w katalogu zawierającym `package.json`.
 2. Uruchom `npm start` z Node.js 20 lub nowszym. Projekt nie wymaga instalowania paczek.
 3. Otwórz [GymLog](http://127.0.0.1:4173/).
 
@@ -37,7 +35,7 @@ W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórze�
 
 - **Historia → Dodaj trening z datą** pozwala wpisać wcześniejszy trening i powiązać go z planem.
 - **Plany → Harmonogram → Dodaj trening** otwiera formularz z wybraną datą i przypisanym planem. Po zapisie wrócisz do tego samego dnia, a trening zaliczy plan, jeśli powiązanie odpowiada harmonogramowi.
-- Otwórz zapis i wybierz **Edytuj trening**, aby poprawić datę, nazwę, notatkę, ćwiczenia lub serie. Po zapisie statystyki i wykresy uwzględnią nowe dane.
+- Otwórz zapis i wybierz **Edytuj trening**, aby poprawić datę, nazwę, powiązany plan, notatkę, ćwiczenia lub serie. Po zapisie statystyki, wykresy i harmonogram uwzględnią nowe dane.
 - W historii możesz filtrować po nazwie treningu, ćwiczeniu i okresie. Przycisk **Eksportuj wyniki CSV** pobiera serie z widocznych wyników. Do przywracania danych użyj kopii JSON.
 - W szczegółach ćwiczenia starsze wyniki znajdziesz pod strzałkami przy wykresie, gdy ćwiczenie ma ponad 12 zapisanych sesji.
 
@@ -57,4 +55,9 @@ Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym o
 - `public/sw.js` – powłoka offline.
 - `server.mjs` – lokalny serwer plików statycznych.
 
-Uruchom testy logiki poleceniem `npm test`.
+## Wprowadzanie zmian
+
+- Edytuj kod w `public/`. Po zmianie źródeł samodzielnej wersji uruchom `npm run build:html` i dołącz zaktualizowany `GymLog.html` do tego samego commitu.
+- Po zmianie plików używanych w trybie offline zaktualizuj identyfikator pamięci podręcznej w `public/sw.js`.
+- Przed commitem uruchom `npm test`. Aktualizuj README i powiązaną dokumentację, jeśli zmienia się obsługa aplikacji lub sposób pracy z projektem.
+- Każdą zmianę zapisz w osobnym commicie z krótkim opisem.
