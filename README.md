@@ -35,7 +35,8 @@ W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórze�
 
 ## Praca z historią
 
-- **Historia → Dodaj trening z datą** pozwala wpisać wcześniejszy trening.
+- **Historia → Dodaj trening z datą** pozwala wpisać wcześniejszy trening i powiązać go z planem.
+- **Plany → Harmonogram → Dodaj trening** otwiera formularz z wybraną datą i przypisanym planem. Po zapisie wrócisz do tego samego dnia, a trening zaliczy plan, jeśli powiązanie odpowiada harmonogramowi.
 - Otwórz zapis i wybierz **Edytuj trening**, aby poprawić datę, nazwę, notatkę, ćwiczenia lub serie. Po zapisie statystyki i wykresy uwzględnią nowe dane.
 - W historii możesz filtrować po nazwie treningu, ćwiczeniu i okresie. Przycisk **Eksportuj wyniki CSV** pobiera serie z widocznych wyników. Do przywracania danych użyj kopii JSON.
 - W szczegółach ćwiczenia starsze wyniki znajdziesz pod strzałkami przy wykresie, gdy ćwiczenie ma ponad 12 zapisanych sesji.

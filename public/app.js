@@ -1,7 +1,7 @@
 import { builtIn, builtInIds, esc, ic, motionArt, technique } from './catalog.js';
 import {
   blankState, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
-  normalize, parseBackup, personalBest, planFrom, sessionStats, snapshot, STORAGE_KEY, uid
+  normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, uid
 } from './domain.js';
 import {
   action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
@@ -343,21 +343,24 @@ function redrawHistory() {
   root.querySelector('#history-results').innerHTML = historyResults(matchedHistory());
 }
 
-function editHistory(id) {
+function editHistory(id, date = dateInput(Date.now()), plan = null) {
   const existing = state.history.find(session => session.id === id);
   if (id && !existing) return;
-  const draft = existing ? structuredClone(existing) : { ...newSession(state,null),name:'' };
-  draft.date = dateInput(draft.endedAt ?? Date.now());
+  const draft = existing ? structuredClone(existing) : {
+    ...newSession(state,null),planId:plan?.id ?? null,name:plan?.name ?? '',rest:plan?.rest ?? state.settings.rest
+  };
+  draft.date = existing ? dateInput(existing.endedAt) : date;
   ui.historyDraft = draft;
   ui.historyBaseline = JSON.stringify(draft);
-  show('history-edit',false,{ selectedSession:id });
+  show('history-edit',ui.page === 'schedule',{ selectedSession:id });
 }
 
 function leaveHistoryEditor(page) {
   const leave = () => {
     ui.historyDraft = null;
     ui.historyBaseline = null;
-    show(page);
+    if (page) show(page);
+    else back();
   };
   if (JSON.stringify(ui.historyDraft) === ui.historyBaseline) leave();
   else confirm('Odrzucić zmiany?','Edycja treningu nie została zapisana.','Odrzuć zmiany',leave);
@@ -386,7 +389,8 @@ function saveHistoryDraft() {
   })) {
     ui.historyDraft = null;
     ui.historyBaseline = null;
-    show('summary',false,{ selectedSession:session.id });
+    if (ui.stack.at(-1)?.page === 'schedule') back();
+    else show('summary',false,{ selectedSession:session.id });
     notify('Trening zapisany');
   }
 }
@@ -533,7 +537,13 @@ const actions = {
       if (commit(data => { data.active = null; })) { ui.focusKey = null; show('home'); }
     }),
   'edit-history': editHistory,
-  'close-history-edit': () => leaveHistoryEditor(ui.selectedSession ? 'summary' : 'history'),
+  'log-schedule-day': () => {
+    const { date,plan } = scheduledWeek(state,ui.weekOffset)[ui.scheduleDay];
+    const selectedDate = dateInput(date.getTime());
+    if (selectedDate <= dateInput(Date.now())) editHistory(null,selectedDate,plan);
+  },
+  'close-history-edit': () => leaveHistoryEditor(ui.stack.at(-1)?.page === 'schedule' ? null :
+    ui.selectedSession ? 'summary' : 'history'),
   'history-add-set': key => changeHistoryRow(key,row => {
     if (row.sets.length < MAX_SETS) row.sets.push({ ...row.sets.at(-1) });
   }),
@@ -663,6 +673,8 @@ document.addEventListener('change',event => {
   } else if (el.id === 'history-days') {
     ui.historyDays = Number(el.value);
     redrawHistory();
+  } else if (el.id === 'history-plan' && ui.historyDraft) {
+    ui.historyDraft.planId = el.value || null;
   } else if (el.id === 'import-file') {
     void importData(el.files[0]);
     el.value = '';
@@ -697,6 +709,7 @@ document.addEventListener('submit',event => {
       else data.plans.push(plan);
     })) { ui.draft = null; show('plans'); notify('Plan zapisany'); }
   } else if (form.id === 'history-edit-form') {
+    ui.historyDraft.planId = values.get('planId') || null;
     saveHistoryDraft();
   } else if (form.id === 'pick-form') {
     pick(form.dataset.id,Number(get('count')));

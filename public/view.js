@@ -145,6 +145,7 @@ function scheduleView(state, ui) {
   const assignments = week.filter(day => day.plan).length;
   const finished = week.filter(day => day.completed).length;
   const options = state.plans.filter(item => item.items.length);
+  const canLog = dateInput(date.getTime()) <= dateInput(Date.now());
   return heading('Harmonogram treningów','',button('Plany','go',['plans'],'secondary','back')) +
     '<div class="spread wrap schedule-nav"><div class="actions">' +
     iconButton('Poprzedni tydzień','back','move-week',[-1]) + iconButton('Następny tydzień','arrow','move-week',[1]) +
@@ -158,7 +159,7 @@ function scheduleView(state, ui) {
       '>' + esc(item.name) + '</option>').join('') + '</select></label>' +
     (plan ? '<div class="actions after">' + button('Rozpocznij teraz','start',[plan.id],'primary','play') + '</div>' :
       options.length ? '' : '<div class="after">' + button('Utwórz plan','edit-plan',[null],'secondary','plus') + '</div>') +
-    '</div>' + section('Zapisane tego dnia') +
+    '</div>' + section('Zapisane tego dnia',canLog ? button('Dodaj trening','log-schedule-day',[],'secondary','plus') : '') +
     (workouts.length ? '<div class="card rows">' + workouts.map(workoutRow).join('') + '</div>' :
       empty('history','Brak zapisanych treningów',''));
 }
@@ -305,14 +306,22 @@ export function historyResults(items) {
     empty('search','Nie znaleziono treningu','Zmień zapytanie lub okres.',button('Wyczyść filtry','history-reset'));
 }
 
-function historyEditor(ui, find) {
+function historyEditor(state, ui, find) {
   const draft = ui.historyDraft;
   const title = ui.selectedSession ? 'Edytuj trening' : 'Dodaj trening z datą';
+  const plans = state.plans.map(plan => ({ id:plan.id,name:plan.name }));
+  const originalPlanId = state.history.find(session => session.id === ui.selectedSession)?.planId;
+  if (originalPlanId && !plans.some(plan => plan.id === originalPlanId)) {
+    plans.push({ id:originalPlanId,name:'Usunięty plan' });
+  }
   return heading(title,'',button('Anuluj','close-history-edit',[],'secondary','back')) +
     '<form id="history-edit-form" class="flow"><div class="card form-grid"><label>Nazwa treningu' +
     '<input name="name" required maxlength="120" value="' + esc(draft.name) + '" placeholder="np. Góra ciała A"></label>' +
     '<label>Data treningu<input type="date" name="date" required min="1970-01-01" max="' +
-    dateInput(Date.now()) + '" value="' + esc(draft.date) + '"></label></div>' +
+    dateInput(Date.now()) + '" value="' + esc(draft.date) + '"></label>' +
+    (plans.length ? '<label>Powiązany plan<select id="history-plan" name="planId"><option value="">Bez planu</option>' +
+      plans.map(plan => '<option value="' + esc(plan.id) + '"' + (plan.id === draft.planId ? ' selected' : '') +
+        '>' + esc(plan.name) + '</option>').join('') + '</select></label>' : '') + '</div>' +
     section('Ćwiczenia',button('Dodaj ćwiczenie','search',['history'],'secondary','plus')) +
     (draft.exercises.length ? draft.exercises.map(row => {
       const exercise = find(row.id);
@@ -508,7 +517,7 @@ export function renderPage(state, ui, catalog) {
     schedule: () => scheduleView(state,ui),
     workout: () => workout(state,ui,find), search: () => search(state,ui,catalog),
     history: () => history(state,ui,catalog), summary: () => summary(state,ui,find,catalog),
-    'history-edit': () => historyEditor(ui,find),
+    'history-edit': () => historyEditor(state,ui,find),
     exercise: () => exerciseDetails(state,ui,find), progress: () => progress(state,catalog),
     settings: () => settings(state,ui)
   };
