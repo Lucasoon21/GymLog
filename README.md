@@ -51,7 +51,7 @@ Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym o
 
 ## Kod
 
-- `public/domain.js` – stan, walidacja kopii, dane treningu, statystyki.
+- `public/domain.js` – stan, walidacja kopii, dane treningu i statystyki. Harmonogram grupuje po dniach tylko treningi z wyświetlanego tygodnia.
 - `public/journal.js` – edycja historii, filtry i eksport CSV.
 - `public/catalog.js` – ćwiczenia i ilustracje techniki.
 - `public/view.js` – widoki.

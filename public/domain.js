@@ -217,14 +217,20 @@ export function currentWeek(now = Date.now()) {
 export function scheduledWeek(state, offset = 0, now = Date.now()) {
   const reference = new Date(now);
   reference.setDate(reference.getDate() + offset * 7);
+  const dates = currentWeek(reference.getTime());
+  const start = new Date(dates[0]).setHours(0,0,0,0);
+  const nextMonday = new Date(dates.at(-1));
+  nextMonday.setDate(nextMonday.getDate() + 1);
+  const end = nextMonday.setHours(0,0,0,0);
   const plans = new Map(state.plans.map(plan => [plan.id,plan]));
   const sessions = new Map();
   for (const session of state.history) {
+    if (session.endedAt < start || session.endedAt >= end) continue;
     const key = dayKey(session.endedAt);
     if (!sessions.has(key)) sessions.set(key,[]);
     sessions.get(key).push(session);
   }
-  return currentWeek(reference.getTime()).map((date,index) => {
+  return dates.map((date,index) => {
     const plan = plans.get(state.schedule?.[index]) ?? null;
     const workouts = (sessions.get(dayKey(date.getTime())) ?? []).sort((a,b) => b.endedAt-a.endedAt);
     return { date,plan,workouts,completed:Boolean(plan && workouts.some(session => session.planId === plan.id)) };

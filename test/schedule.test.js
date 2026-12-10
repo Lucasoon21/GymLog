@@ -25,6 +25,20 @@ test('weekly plans recur and a matching session completes only its calendar day'
   assert.equal(nextWeek[0].completed,false);
 });
 
+test('calendar includes both edges of the local week and orders workouts within each day', () => {
+  const state = blankState();
+  const start = new Date(2026,9,19).getTime();
+  const end = new Date(2026,9,26).getTime();
+  const workout = newSession(state,state.plans[0],start - 1000);
+  workout.exercises[0].sets[0] = { kg: 55, reps: 8, done: true };
+  const times = [start,start-1,start+1000,end-1,end];
+  state.history = times.map((endedAt,index) => ({ ...snapshot(workout,endedAt),id:String(index) }));
+
+  const week = scheduledWeek(state,0,start);
+  assert.deepEqual(week.map(day => day.workouts.map(session => session.id)),[['2','0'],[],[],[],[],[],['3']]);
+  assert.deepEqual(scheduledWeek(state,1,start)[0].workouts.map(session => session.id),['4']);
+});
+
 test('plan targets fill gaps in history and survive saving a session as a plan', () => {
   const state = blankState();
   const plan = state.plans[0];
