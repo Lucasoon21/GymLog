@@ -542,6 +542,11 @@ function settings(state, ui) {
     '<section class="card note"><h2>Dane treningowe</h2><p>Treningi są zapisane lokalnie na tym urządzeniu.</p>' +
     '<div class="actions after">' + button('Pobierz kopię JSON','export',[],'secondary') +
     button('Wczytaj kopię','import',[],'secondary') + '</div><input id="import-file" type="file" accept=".json,application/json" hidden>' +
+    '<h2 class="after">Synchronizacja między urządzeniami</h2>' +
+    (ui.syncAvailable ? '<form id="sync-form" class="flow after">' +
+      '<label>Klucz synchronizacji<input name="key" type="password" minlength="32" autocomplete="current-password" required></label>' +
+      '<button class="btn secondary" type="submit">Synchronizuj</button></form>' :
+      '<p>Otwórz GymLog przez HTTPS lub localhost, aby użyć synchronizacji.</p>') +
     '<h2 class="after">GymLog na telefonie</h2><p>Otwórz aplikację przez HTTPS i użyj polecenia instalacji w menu przeglądarki.</p>' +
     (ui.install ? '<div class="after">' + button('Zainstaluj GymLog','install',[],'secondary') + '</div>' : '') +
     '</section></div>';

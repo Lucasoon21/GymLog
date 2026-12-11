@@ -8,6 +8,7 @@ import {
 } from './view.js';
 
 import { dateInput, editedWorkout, historyCsv, historyExercise, historyMatches, parseSetValue, reminderCalendar } from './journal.js';
+import { SYNC_BASELINE_KEY, syncDirection, syncFingerprint, syncRequest } from './sync.js';
 
 const root = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -27,12 +28,15 @@ const ui = {
   page: state.active ? 'workout' : 'home', stack: [], draft: null, baseline: null,
   editing: false, query: '', group: '', filter: 'all', searchTarget: null,
   historyQuery: '', historyDays: 0, historyPage: 0, weekOffset: 0, scheduleDay: 0, historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
-  metric: 'weight', trendPage: 0, trendSession: null, selectedSession: null, install: null
+  metric: 'weight', trendPage: 0, trendSession: null, selectedSession: null, install: null,
+  syncAvailable: window.isSecureContext && location.protocol !== 'file:'
 };
 let toastTimeout;
 let audio;
 let restSeen = restSeconds(state.active) ? state.active.restUntil : null;
 let confirmed;
+let syncBusy = false;
+let syncConflict;
 const catalog = () => [...builtIn,...state.custom];
 const findExercise = id => catalog().find(exercise => exercise.id === id);
 const findRow = key => state.active?.exercises.find(row => row.key === key);
@@ -406,6 +410,79 @@ function leaveSummary() {
   else show('history');
 }
 
+function restoreData(data) {
+  if (!commit(() => data,true)) return false;
+  ui.draft = null;
+  ui.historyDraft = null;
+  ui.historyBaseline = null;
+  ui.focusKey = null;
+  restSeen = restSeconds(data.active) ? data.active.restUntil : null;
+  show(data.active ? 'workout' : 'settings');
+  return true;
+}
+
+async function applySync(direction, context) {
+  const { key,revision,expectedRaw,local,body,remote,remoteHash } = context;
+  if (localStorage.getItem(STORAGE_KEY) !== expectedRaw || raw !== expectedRaw) {
+    throw new Error('Dane na tym urządzeniu zmieniły się podczas synchronizacji. Spróbuj ponownie.');
+  }
+  let baseline = { revision,local };
+  if (direction === 'upload') {
+    const result = await syncRequest(key,{ revision,body });
+    baseline = { revision:result.revision,local };
+  } else if (direction === 'download') {
+    if (ui.page !== 'settings') throw new Error('Otwórz Profil i uruchom synchronizację ponownie.');
+    if (!restoreData(remote)) return;
+    baseline = { revision,local:remoteHash };
+  }
+  localStorage.setItem(SYNC_BASELINE_KEY,JSON.stringify(baseline));
+  notify(direction === 'current' ? 'Dane na tym urządzeniu i serwerze są zgodne.' : 'Synchronizacja zakończona.');
+}
+
+async function synchronize(key, choice) {
+  if (syncBusy || !ui.syncAvailable) return;
+  syncBusy = true;
+  try {
+    if (choice && syncConflict) {
+      const context = syncConflict;
+      syncConflict = undefined;
+      dialog.close();
+      await applySync(choice,context);
+      return;
+    }
+    if (!key) return;
+    const body = JSON.stringify(state);
+    const expectedRaw = raw;
+    const canUpload = !readError;
+    const local = await syncFingerprint(body);
+    const { revision,state:remoteState } = await syncRequest(key);
+    const remoteText = remoteState === null ? null : JSON.stringify(remoteState);
+    const remote = remoteText === null ? null : parseBackup(remoteText,builtInIds);
+    const remoteHash = remoteText === null ? null : await syncFingerprint(remoteText);
+    const baseline = JSON.parse(localStorage.getItem(SYNC_BASELINE_KEY) || 'null');
+    const direction = syncDirection({ local,remote:remoteHash,revision,baseline,hasLocal:expectedRaw !== null || !canUpload,canUpload });
+    const context = { key,revision,expectedRaw,local,body,remote,remoteHash };
+    if (direction === 'unreadable') {
+      notify('Odtwórz lokalne dane z kopii JSON przed pierwszą synchronizacją.');
+    } else if (direction === 'conflict') {
+      if (ui.page !== 'settings') throw new Error('Otwórz Profil i uruchom synchronizację ponownie.');
+      syncConflict = context;
+      modal('Wybierz kopię do zachowania','<p>Na serwerze są inne dane. Wybór zastąpi całą drugą kopię.</p>' +
+        '<div class="actions after">' + button('Pobierz lokalną kopię JSON','export') +
+        (canUpload ? button('Zachowaj dane z tego urządzenia','sync-keep',['upload']) : '') +
+        button('Pobierz i zachowaj dane z serwera','sync-keep',['download'],'primary') +
+        button('Anuluj','close-dialog') + '</div>');
+    } else {
+      await applySync(direction,context);
+    }
+  } catch (error) {
+    notify(error instanceof TypeError || error.name === 'TimeoutError' ?
+      'Nie udało się połączyć z serwerem synchronizacji.' : error.message);
+  } finally {
+    syncBusy = false;
+  }
+}
+
 async function importData(file) {
   if (!file) return;
   try {
@@ -414,14 +491,7 @@ async function importData(file) {
     confirm('Wczytać kopię GymLog?', 'Kopia zastąpi lokalną historię, plany, ustawienia i bieżący trening. ' +
       'Znajduje się w niej ' + data.history.length + ' zapisanych treningów.',
     'Wczytaj i zastąp',() => {
-      if (commit(() => data,true)) {
-        ui.draft = null;
-        ui.historyDraft = null;
-        ui.focusKey = null;
-        restSeen = null;
-        show(data.active ? 'workout' : 'settings');
-        notify('Kopia wczytana');
-      }
+      if (restoreData(data)) notify('Kopia wczytana');
     });
   } catch (error) {
     notify(error instanceof SyntaxError ? 'Plik nie jest poprawnym JSON-em.' : error.message);
@@ -641,6 +711,7 @@ const actions = {
     if (commit(data => { data.goals = data.goals.filter(item => item.id !== id); })) { dialog.close(); render(); }
   },
   export: exportData,
+  'sync-keep': direction => { void synchronize(null,direction); },
   import: () => root.querySelector('#import-file')?.click(),
   install: async () => {
     const prompt = ui.install;
@@ -648,7 +719,7 @@ const actions = {
     if (prompt) await prompt.prompt();
     render();
   },
-  'close-dialog': () => { confirmed = undefined; dialog.close(); },
+  'close-dialog': () => { confirmed = undefined; syncConflict = undefined; dialog.close(); },
   confirm: () => {
     const callback = confirmed;
     confirmed = undefined;
@@ -739,7 +810,11 @@ document.addEventListener('submit',event => {
   event.preventDefault();
   const values = new FormData(form);
   const get = name => String(values.get(name) ?? '').trim();
-  if (form.id === 'reminders-form') {
+  if (form.id === 'sync-form') {
+    const key = get('key');
+    form.reset();
+    void synchronize(key);
+  } else if (form.id === 'reminders-form') {
     try {
       downloadFile(reminderCalendar(state,get('time')),'text/calendar;charset=utf-8','GymLog-przypomnienia.ics');
       notify('Dodaj pobrany plik do kalendarza na urządzeniu.');
@@ -808,7 +883,7 @@ document.addEventListener('submit',event => {
   }
 });
 
-dialog.addEventListener('cancel',() => { confirmed = undefined; });
+dialog.addEventListener('cancel',() => { confirmed = undefined; syncConflict = undefined; });
 
 window.addEventListener('beforeinstallprompt',event => {
   event.preventDefault();

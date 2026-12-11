@@ -1,5 +1,5 @@
-const cacheName = 'gymlog-shell-0.3.0-11';
-const shell = ['./','./app.css','./app.js','./domain.js','./journal.js','./catalog.js','./view.js',
+const cacheName = 'gymlog-shell-0.3.0-12';
+const shell = ['./','./app.css','./app.js','./domain.js','./journal.js','./catalog.js','./view.js','./sync.js',
   './manifest.webmanifest','./hero.jpg','./icon-192.png','./icon-512.png'];
 
 self.addEventListener('install', event => {
@@ -14,7 +14,8 @@ self.addEventListener('activate', event => {
 
 self.addEventListener('fetch', event => {
   const request = event.request;
-  if (request.method !== 'GET' || new URL(request.url).origin !== self.location.origin) return;
+  const url = new URL(request.url);
+  if (request.method !== 'GET' || url.origin !== self.location.origin || url.pathname === '/api/sync') return;
   if (request.mode === 'navigate') {
     event.respondWith(fetch(request).catch(() => caches.match('./', { cacheName })));
     return;

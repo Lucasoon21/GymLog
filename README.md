@@ -56,6 +56,15 @@ Wersja 0.3.0 jest aplikacją webową PWA działającą lokalnie. Dane należą d
 
 Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym otwarciu przez localhost lub HTTPS. Do instalacji na telefonie udostępnij katalog `public` przez HTTPS, otwórz go w przeglądarce telefonu i wybierz dodanie do ekranu głównego lub instalację w menu. Dźwięk minutnika działa w otwartej aplikacji, jeśli przeglądarka zezwoliła na odtwarzanie dźwięku. Dane założone w starszej makiecie HTML i dane aplikacji mają osobne formaty.
 
+## Synchronizacja telefonu i komputera
+
+1. Uruchom jeden wspólny serwer GymLog przez `npm start` z ustawioną zmienną `GYMLOG_SYNC_KEY`. Wygeneruj losowy klucz poleceniem `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` i zachowaj go prywatnie.
+2. Udostępnij serwer pod wspólnym adresem HTTPS, korzystając z odwrotnego proxy kierującego cały ruch GymLog do serwera Node. Proxy powinno przesyłać nagłówki `Authorization` i `If-Match`. Na tym samym komputerze możesz też użyć localhost. Synchronizacja wymaga uruchomionego serwera Node.
+3. Na urządzeniu z dotychczasową historią otwórz **Profil**, wpisz klucz i kliknij **Synchronizuj**. Jeśli historia jest zapisana pod innym adresem lub w samodzielnym HTML, najpierw przenieś ją przez kopię JSON. Na drugim urządzeniu otwórz ten sam adres i ponownie użyj przycisku **Synchronizuj**.
+4. Po treningu użyj **Synchronizuj**, aby wysłać zmiany, a przed kontynuowaniem na drugim urządzeniu użyj tego przycisku, aby pobrać najnowszą kopię. Jeśli obie kopie zmieniły się niezależnie, GymLog poprosi o wybór, którą zachować. Przed wyborem możesz pobrać lokalną kopię JSON.
+
+Serwer przechowuje jedną wspólną kopię o rozmiarze do 10 MB. Domyślna ścieżka `.gymlog-sync.json` jest wykluczona z Gita. Za pomocą `GYMLOG_SYNC_FILE` możesz wskazać plik w trwałym katalogu poza repozytorium. Używaj jednego procesu Node na plik i twórz kopie zapasowe. Każda osoba z kluczem ma dostęp do wspólnej historii i może ją zastąpić.
+
 ## Kod
 
 - `public/domain.js` – stan, walidacja kopii, dane treningu i statystyki. Harmonogram grupuje po dniach tylko treningi z wyświetlanego tygodnia.
@@ -65,6 +74,7 @@ Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym o
 - `public/app.js` – nawigacja, formularze i zapis lokalny.
 - `public/sw.js` – powłoka offline.
 - `server.mjs` – lokalny serwer plików statycznych.
+- `public/sync.js` i `sync-server.mjs` – synchronizacja kopii z kontrolą wersji.
 
 ## Wprowadzanie zmian
 

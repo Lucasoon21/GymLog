@@ -5,7 +5,7 @@ const read = file => readFile(new URL(file,root),'utf8');
 const embedded = async (file,mime) =>
   'data:' + mime + ';base64,' + (await readFile(new URL(file,root))).toString('base64');
 
-const modules = ['domain','journal','catalog','view','app'];
+const modules = ['domain','journal','catalog','sync','view','app'];
 const imports = {};
 for (const name of modules) {
   const source = (await read(name + '.js')).replace(/from '\.\/([a-z]+)\.js'/g,"from 'gymlog/$1'");

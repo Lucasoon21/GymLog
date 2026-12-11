@@ -1,5 +1,7 @@
 import { createServer } from 'node:http';
 import { readFile } from 'node:fs/promises';
+import { fileURLToPath } from 'node:url';
+import { createSyncHandler } from './sync-server.mjs';
 
 const root = new URL('./public/', import.meta.url);
 const files = {
@@ -11,6 +13,7 @@ const files = {
   '/journal.js': 'journal.js',
   '/catalog.js': 'catalog.js',
   '/view.js': 'view.js',
+  '/sync.js': 'sync.js',
   '/manifest.webmanifest': 'manifest.webmanifest',
   '/sw.js': 'sw.js',
   '/hero.jpg': 'hero.jpg',
@@ -25,9 +28,14 @@ const types = {
 
 const port = Number(process.env.GYMLOG_PORT || 4173);
 const host = process.env.GYMLOG_HOST || '127.0.0.1';
+const sync = createSyncHandler({
+  key:process.env.GYMLOG_SYNC_KEY,
+  file:process.env.GYMLOG_SYNC_FILE || fileURLToPath(new URL('./.gymlog-sync.json',import.meta.url))
+});
 
 createServer(async (req, res) => {
   const path = (req.url || '/').split('?')[0];
+  if (path === '/api/sync') return sync(req,res);
   const file = Object.hasOwn(files, path) && files[path];
   if (!file || !['HEAD', 'GET'].includes(req.method)) {
     res.writeHead(404).end();

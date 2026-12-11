@@ -2,6 +2,9 @@
 # Dependencies
 node_modules/
 
+# GymLog synchronization data
+.gymlog-sync.json*
+
 # Logs
 *.log
 
