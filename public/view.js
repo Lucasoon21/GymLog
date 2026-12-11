@@ -201,14 +201,19 @@ function editor(ui, find) {
     '<button class="btn primary" type="submit">' + ic('check') + 'Zapisz plan</button></form>';
 }
 
+function searchableExercises(ui,catalog) {
+  const archived = !ui.searchTarget && ui.filter === 'archived';
+  return catalog.filter(item => Boolean(item.archived) === archived);
+}
+
 export function searchResults(state, ui, catalog) {
   const query = normalize(ui.query);
   const recent = new Map(state.recent.map((id,index) => [id,index]));
-  let items = sorted(catalog).filter(item =>
+  const items = sorted(searchableExercises(ui,catalog).filter(item =>
     (!query || normalize([item.name,item.group,item.equipment].join(' ')).includes(query)) &&
     (!ui.group || item.group === ui.group) &&
     (ui.filter !== 'favorites' || state.favorites.includes(item.id)) &&
-    (ui.filter !== 'recent' || recent.has(item.id)));
+    (ui.filter !== 'recent' || recent.has(item.id))));
   if (ui.filter === 'recent') items.sort((a,b) => recent.get(a.id) - recent.get(b.id));
   if (!items.length) return empty('search','Brak wyników','Zmień zapytanie lub wyczyść filtry.',button('Wyczyść filtry','reset-search'));
   return '<div class="card rows">' + items.map(item => '<div class="search-row"><button type="button" class="row" ' +
@@ -221,14 +226,18 @@ export function searchResults(state, ui, catalog) {
 }
 
 function search(state, ui, catalog) {
-  const groups = [...new Set(catalog.map(item => item.group))].sort((a,b) => a.localeCompare(b,'pl'));
+  const groups = [...new Set(searchableExercises(ui,catalog).map(item => item.group))].sort((a,b) => a.localeCompare(b,'pl'));
+  const filters = [['all','Wszystkie'],['favorites','Ulubione'],['recent','Ostatnie']];
+  if (!ui.searchTarget && (ui.filter === 'archived' || state.custom.some(item => item.archived))) {
+    filters.push(['archived','Archiwum']);
+  }
   return heading(ui.searchTarget ? 'Dodaj ćwiczenie' : 'Biblioteka ćwiczeń','',button('Wróć','back',[],'secondary','back')) +
     '<div class="toolbar"><label class="search-field">' + ic('search') +
     '<input id="query" type="search" aria-label="Szukaj ćwiczeń" placeholder="Szukaj ćwiczenia, partii lub sprzętu" value="' +
     esc(ui.query) + '"></label><label class="sr-only" for="group">Partia mięśniowa</label><select id="group">' +
     '<option value="">Wszystkie partie</option>' + groups.map(group => '<option' + (group === ui.group ? ' selected' : '') +
     '>' + esc(group) + '</option>').join('') + '</select></div><div class="spread wrap after"><div class="tabs">' +
-    [['all','Wszystkie'],['favorites','Ulubione'],['recent','Ostatnie']].map(([key,label]) =>
+    filters.map(([key,label]) =>
       button(label,'filter',[key],ui.filter === key ? 'selected' : 'quiet')).join('') +
     '</div>' + button('Dodaj własne','custom',[],'secondary','plus') + '</div><div class="after" id="search-results">' +
     searchResults(state,ui,catalog) + '</div>';
@@ -523,8 +532,12 @@ function exerciseDetails(state, ui, find) {
   const stats = exerciseHistory(state.history, exercise.id);
   const best = stats.reduce((max,entry) => Math.max(max,entry.peak),0);
   const favorite = state.favorites.includes(exercise.id);
-  return button('Wróć','back',[],'quiet','back') + heading(exercise.name,exercise.group + ' · ' + exercise.equipment,
-    button(favorite ? 'Usuń z ulubionych' : 'Do ulubionych','favorite',[exercise.id],'secondary','heart')) +
+  const custom = state.custom.some(item => item.id === exercise.id);
+  const details = exercise.group + ' · ' + exercise.equipment + (exercise.archived ? ' · W archiwum' : '');
+  return button('Wróć','back',[],'quiet','back') + heading(exercise.name,details,'<div class="actions">' +
+    button(favorite ? 'Usuń z ulubionych' : 'Do ulubionych','favorite',[exercise.id],'secondary','heart') +
+    (custom ? button('Edytuj ćwiczenie','custom',[exercise.id],'secondary','settings') +
+      button(exercise.archived ? 'Przywróć ćwiczenie' : 'Przenieś do archiwum','archive-exercise',[exercise.id]) : '') + '</div>') +
     (stats.length ? metrics(metric('Rekord',fmt(best),' kg'),
       metric('Sesje',stats.length),metric('Ostatnia sesja',shortDate.format(stats.at(-1).end))) : '') +
     '<div class="tabs after">' + button('Technika','detail-tab',['technique'],ui.detailTab === 'technique' ? 'selected' : 'quiet') +

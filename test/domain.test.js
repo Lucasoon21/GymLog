@@ -1,6 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
-import { builtInIds } from '../public/catalog.js';
+import { builtIn, builtInIds } from '../public/catalog.js';
+import { searchResults } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, workoutElapsed
@@ -93,6 +94,22 @@ test('backup validation accepts a round trip and rejects orphan references and i
   state.history[0].exercises[0].sets[0].reps = 10;
   state.plans[0].items[0].id = 'missing';
   assert.throws(() => parseBackup(JSON.stringify(state),builtInIds), /brakuje ćwiczenia/);
+});
+
+test('archived custom exercises stay in backups and existing plans but leave exercise pickers', () => {
+  const state = blankState();
+  const exercise = { id:'custom-curl',name:'Moje uginanie',group:'Ramiona',equipment:'Hantle',description:'',archived:true };
+  state.custom.push(exercise);
+  state.plans[0].items.push({ id:exercise.id,key:'curl-row',count:2 });
+  const backup = parseBackup(JSON.stringify(state),builtInIds);
+  assert.equal(backup.custom[0].archived,true);
+  assert.equal(newSession(backup,backup.plans[0]).exercises.at(-1).id,exercise.id);
+  const catalog = [...builtIn,exercise];
+  const ui = { query:'',group:'',filter:'all',searchTarget:'plan' };
+  assert.doesNotMatch(searchResults(state,ui,catalog),/Moje uginanie/);
+  assert.match(searchResults(state,{ ...ui,filter:'archived',searchTarget:null },catalog),/Moje uginanie/);
+  exercise.archived = false;
+  assert.match(searchResults(state,ui,catalog),/Moje uginanie/);
 });
 
 test('Polish exercise search ignores accents and weeks start on Monday', () => {

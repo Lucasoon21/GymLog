@@ -192,6 +192,8 @@ function reorder(items,index,offset) {
 }
 
 function pick(exerciseId,count) {
+  const exercise = findExercise(exerciseId);
+  if (!exercise || exercise.archived) return;
   if (ui.searchTarget === 'plan' && ui.draft) {
     ui.draft.items.push({ id:exerciseId, count, key:uid() });
   } else if (ui.searchTarget === 'history' && ui.historyDraft) {
@@ -525,13 +527,20 @@ function goalDialog(id) {
     (goal ? button('Usuń cel','remove-goal',[id],'danger') : '') + '</div></form>');
 }
 
-function customDialog() {
-  modal('Własne ćwiczenie','<form id="custom-form" class="flow after"><label>Nazwa<input name="name" required maxlength="120"></label>' +
-    '<label>Partia mięśniowa<input name="group" list="muscle-groups" required maxlength="120"></label><datalist id="muscle-groups">' +
+function customDialog(id) {
+  const exercise = id ? state.custom.find(item => item.id === id) : null;
+  if (id && !exercise) return;
+  modal(exercise ? 'Edytuj ćwiczenie' : 'Własne ćwiczenie',
+    '<form id="custom-form" class="flow after" data-id="' + esc(exercise?.id ?? '') + '">' +
+    '<label>Nazwa<input name="name" required maxlength="120" value="' + esc(exercise?.name ?? '') + '"></label>' +
+    '<label>Partia mięśniowa<input name="group" list="muscle-groups" required maxlength="120" value="' +
+    esc(exercise?.group ?? '') + '"></label><datalist id="muscle-groups">' +
     [...new Set(catalog().map(item => item.group))].map(group => '<option value="' + esc(group) + '">').join('') +
-    '</datalist><label>Sprzęt<input name="equipment" required maxlength="120" placeholder="np. Hantle"></label>' +
-    '<label>Opis techniki<textarea name="description" rows="3" maxlength="1000"></textarea></label>' +
-    '<button class="btn primary" type="submit">Dodaj do biblioteki</button></form>');
+    '</datalist><label>Sprzęt<input name="equipment" required maxlength="120" placeholder="np. Hantle" value="' +
+    esc(exercise?.equipment ?? '') + '"></label>' +
+    '<label>Opis techniki<textarea name="description" rows="3" maxlength="1000">' + esc(exercise?.description ?? '') +
+    '</textarea></label><button class="btn primary" type="submit">' +
+    (exercise ? 'Zapisz ćwiczenie' : 'Dodaj do biblioteki') + '</button></form>');
 }
 
 const actions = {
@@ -542,7 +551,11 @@ const actions = {
   back,
   browse: () => openSearch(null),
   search: openSearch,
-  filter: filter => { ui.filter = filter; render(); },
+  filter: filter => {
+    if (filter === 'archived' || ui.filter === 'archived') ui.group = '';
+    ui.filter = filter;
+    render();
+  },
   'reset-search': () => { ui.query = ''; ui.filter = 'all'; ui.group = ''; render(); root.querySelector('#query')?.focus(); },
   'edit-plan': draftPlan,
   'close-editor': () => navigate('plans'),
@@ -567,10 +580,24 @@ const actions = {
     })) render();
   },
   custom: customDialog,
-  pick: id => modal('Dodaj ćwiczenie','<p>' + esc(findExercise(id).name) +
-    '</p><form id="pick-form" data-id="' + esc(id) + '" class="flow after"><label>Liczba serii' +
-    '<input name="count" type="number" min="1" max="' + MAX_SETS + '" value="3" required></label>' +
-    '<button class="btn primary" type="submit">Dodaj ćwiczenie</button></form>'),
+  'archive-exercise': id => {
+    const exercise = state.custom.find(item => item.id === id);
+    if (!exercise) return;
+    const archived = !exercise.archived;
+    if (commit(data => { data.custom.find(item => item.id === id).archived = archived; })) {
+      render();
+      root.querySelector('[data-action="archive-exercise"]')?.focus();
+      notify(archived ? 'Ćwiczenie przeniesione do archiwum' : 'Ćwiczenie przywrócone');
+    }
+  },
+  pick: id => {
+    const exercise = findExercise(id);
+    if (!exercise || exercise.archived) return;
+    modal('Dodaj ćwiczenie','<p>' + esc(exercise.name) +
+      '</p><form id="pick-form" data-id="' + esc(id) + '" class="flow after"><label>Liczba serii' +
+      '<input name="count" type="number" min="1" max="' + MAX_SETS + '" value="3" required></label>' +
+      '<button class="btn primary" type="submit">Dodaj ćwiczenie</button></form>');
+  },
   start: id => start(state.plans.find(plan => plan.id === id)),
   repeat: id => {
     const session = state.history.find(item => item.id === id);
@@ -896,19 +923,29 @@ document.addEventListener('submit',event => {
       render();
     }
   } else if (form.id === 'custom-form') {
-    const item = { id:uid(),name:get('name'),group:get('group'),equipment:get('equipment'),description:get('description') };
+    const id = form.dataset.id;
+    const existing = id ? state.custom.find(exercise => exercise.id === id) : null;
+    if (id && !existing) return;
+    const item = { ...existing,id:id || uid(),name:get('name'),group:get('group'),
+      equipment:get('equipment'),description:get('description') };
     if (!item.name || !item.group || !item.equipment) { notify('Uzupełnij nazwę, partię i sprzęt.'); return; }
-    if (catalog().some(exercise => normalize(exercise.name) === normalize(item.name))) {
+    if (catalog().some(exercise => exercise.id !== item.id && normalize(exercise.name) === normalize(item.name))) {
       notify('Ćwiczenie o tej nazwie jest już w bibliotece.');
       return;
     }
-    if (commit(data => { data.custom.push(item); })) {
+    if (commit(data => {
+      const index = data.custom.findIndex(exercise => exercise.id === item.id);
+      if (index >= 0) data.custom[index] = item;
+      else data.custom.push(item);
+    })) {
       dialog.close();
-      ui.query = item.name;
-      ui.group = '';
-      ui.filter = 'all';
+      if (!existing) {
+        ui.query = item.name;
+        ui.group = '';
+        ui.filter = 'all';
+      }
       render();
-      notify('Ćwiczenie dodane');
+      notify(existing ? 'Ćwiczenie zapisane' : 'Ćwiczenie dodane');
     }
   }
 });

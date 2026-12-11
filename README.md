@@ -31,6 +31,8 @@ Jeśli w Profilu włączysz automatyczny minutnik, odliczanie rozpocznie się po
 
 Katalog zawiera 24 ćwiczenia z krótkimi opisami lub instrukcjami techniki. Osiem ćwiczeń z gotowych planów ma mapy mięśni i animowane schematy. W bibliotece możesz dodać własne pozycje i korzystać z filtrów, ulubionych oraz ostatnio używanych ćwiczeń.
 
+Otwórz własne ćwiczenie w bibliotece, aby zmienić jego nazwę, partię mięśniową, sprzęt lub opis. **Przenieś do archiwum** ukrywa ćwiczenie w zwykłej bibliotece i przy dodawaniu nowych pozycji. Treningi, wyniki i istniejące plany nadal odwołują się do tego ćwiczenia. Aby je przywrócić, otwórz **Archiwum** w bibliotece i wybierz **Przywróć ćwiczenie**.
+
 ## Harmonogram i cele planu
 
 W zakładce **Plany → Harmonogram** kliknij dzień tygodnia i przypisz do niego plan. Ustawienie powtarza się co tydzień. Kalendarz pokazuje zapisane treningi, a licznik zalicza dzień, gdy w danym dniu zapisana została sesja z przypisanego planu. W dniu z przypisanym planem ekran startowy wyświetli go jako pierwszy.

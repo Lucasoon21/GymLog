@@ -28,7 +28,8 @@ const itemValid = row => row && id(row.key) && id(row.id) && integer(row.count, 
 const planValid = plan => plan && id(plan.id) && id(plan.name) &&
   integer(plan.rest, 0, MAX_REST) && list(plan.items, itemValid) && unique(plan.items, 'key');
 const customValid = exercise => exercise && id(exercise.id) && id(exercise.name) &&
-  id(exercise.group) && id(exercise.equipment) && string(exercise.description, 1000);
+  id(exercise.group) && id(exercise.equipment) && string(exercise.description, 1000) &&
+  (exercise.archived === undefined || typeof exercise.archived === 'boolean');
 const goalValid = goal => goal && id(goal.id) && number(goal.kg, 0.1, MAX_WEIGHT);
 const sessionValid = session => session && id(session.id) && id(session.name) &&
   (session.planId === null || id(session.planId)) && date(session.startedAt) &&
