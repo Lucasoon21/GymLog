@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
 import { blankState, exerciseHistory, exerciseSummaries, lastSets, newSession, parseBackup, personalBest, planFrom, sessionStats } from '../public/domain.js';
-import { dateInput, editedWorkout, historyCsv, historyMatches, reminderCalendar } from '../public/journal.js';
+import { dateInput, editedWorkout, filteredHistory, historyCsv, historyMatches, reminderCalendar } from '../public/journal.js';
 import { historyResults } from '../public/view.js';
 
 const now = new Date(2026,11,10,12).getTime();
@@ -75,6 +75,20 @@ test('history search matches exercise and session terms with an inclusive date f
   assert.deepEqual(historyMatches([old,recent],builtIn,'gora sztangi',7,now),[recent]);
   assert.deepEqual(historyMatches([old,recent],builtIn,'gora sztangi',0,now),[recent,old]);
   assert.deepEqual(historyMatches([old,recent],builtIn,'przysiad',0,now),[]);
+});
+
+test('history combines plan filters with text and dates and keeps deleted plan entries exportable', () => {
+  const state = blankState();
+  const saved = editedWorkout({ ...workoutDraft(),date:'2026-12-04' },now);
+  const older = editedWorkout(workoutDraft(),now);
+  state.history = [saved,older,{ ...saved,id:'unplanned',planId:null },
+    { ...saved,id:'deleted',planId:'removed-plan',name:'Wcześniejszy plan' }];
+  const ui = { historyPlan:'plan:upper',historyQuery:'wyciskanie',historyDays:7 };
+  assert.deepEqual(filteredHistory(state,builtIn,ui,now).map(session => session.id),[saved.id]);
+  assert.deepEqual(filteredHistory(state,builtIn,{ ...ui,historyPlan:'none' },now).map(session => session.id),['unplanned']);
+  const deleted = filteredHistory(state,builtIn,{ ...ui,historyPlan:'deleted' },now);
+  assert.deepEqual(deleted.map(session => session.id),['deleted']);
+  assert.match(historyCsv(deleted,builtIn),/Wcześniejszy plan/);
 });
 
 test('CSV preserves Polish decimals and multiline notes and escapes spreadsheet formulas', () => {

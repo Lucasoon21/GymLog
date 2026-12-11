@@ -1,7 +1,7 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
 import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, workoutElapsed } from './domain.js';
 
-import { dateInput, historyMatches } from './journal.js';
+import { dateInput, filteredHistory } from './journal.js';
 
 const format = new Intl.NumberFormat('pl-PL', { maximumFractionDigits: 2 });
 const shortDate = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'short' });
@@ -319,19 +319,27 @@ function workout(state, ui, find) {
 const historyPeriods = [[0,'Cała historia'],[7,'Ostatnie 7 dni'],[30,'Ostatnie 30 dni'],[90,'Ostatnie 90 dni']];
 
 function history(state, ui, catalog) {
-  const found = historyMatches(state.history,catalog,ui.historyQuery,ui.historyDays);
+  const found = filteredHistory(state,catalog,ui);
+  const plans = [['','Wszystkie plany'],['none','Bez planu'],...state.plans.map(plan => ['plan:' + plan.id,plan.name])];
+  const planIds = new Set(state.plans.map(plan => plan.id));
+  if (ui.historyPlan === 'deleted' || state.history.some(session => session.planId !== null && !planIds.has(session.planId))) {
+    plans.push(['deleted','Usunięte plany']);
+  }
   return heading('Historia treningów','',button('Dodaj trening z datą','edit-history',[null],'primary','plus')) +
-    (state.history.length ? '<div class="toolbar"><label class="search-field">' + ic('search') +
+    (state.history.length ? '<div class="toolbar history-toolbar"><label class="search-field">' + ic('search') +
     '<input id="history-query" type="search" placeholder="Szukaj treningu lub ćwiczenia" aria-label="Szukaj treningu lub ćwiczenia" value="' +
     esc(ui.historyQuery) + '"></label><label class="sr-only" for="history-days">Okres</label><select id="history-days">' +
     historyPeriods.map(([days,label]) => '<option value="' + days + '"' +
       (ui.historyDays === days ? ' selected' : '') + '>' + label + '</option>').join('') +
+    '</select><label class="sr-only" for="history-plan-filter">Plan treningowy</label><select id="history-plan-filter">' +
+    plans.map(([id,label]) => '<option value="' + esc(id) + '"' +
+      ((ui.historyPlan ?? '') === id ? ' selected' : '') + '>' + esc(label) + '</option>').join('') +
     '</select></div><div class="after" id="history-results">' + historyResults(found,ui.historyPage) + '</div>' :
     empty('history','Brak zapisanych treningów','Zapisz bieżący trening albo uzupełnij wcześniejszą sesję.',
     button('Rozpocznij trening','go',['plans'],'secondary','play')));
 }
 export function historyResults(items, requestedPage = 0) {
-  if (!items.length) return empty('search','Nie znaleziono treningu','Zmień zapytanie lub okres.',
+  if (!items.length) return empty('search','Nie znaleziono treningu','Zmień zapytanie lub filtry.',
     button('Wyczyść filtry','history-reset'));
   const size = 25;
   const last = Math.ceil(items.length / size) - 1;

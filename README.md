@@ -50,7 +50,7 @@ Pole **Przerwa (s)** przy ćwiczeniu w planie ustawia czas automatycznego minutn
 - Gdy formularz ma powiązany plan i pustą listę ćwiczeń, kliknij **Wczytaj ćwiczenia z planu**. GymLog skopiuje kolejność ćwiczeń i liczbę serii. Ciężar i powtórzenia wpisz z wykonanego treningu.
 - Otwórz zapis i wybierz **Edytuj trening**, aby poprawić datę, nazwę, powiązany plan, notatkę, ćwiczenia lub serie. Po zapisie statystyki, wykresy i harmonogram uwzględnią nowe dane.
 - Gdy otworzysz trening z harmonogramu, przycisk **Harmonogram** w podsumowaniu wróci do wybranego dnia także po edycji. Usunięcie treningu wraca do tego dnia od razu.
-- W historii możesz filtrować po nazwie treningu, ćwiczeniu i okresie. Lista pokazuje do 25 treningów na stronie. Strzałki prowadzą do nowszych i starszych wyników. **Eksportuj wyniki CSV** pobiera serie ze wszystkich treningów pasujących do filtrów. Do przywracania danych użyj kopii JSON.
+- W historii możesz połączyć wyszukiwanie po nazwie treningu lub ćwiczeniu z filtrami okresu i planu. Opcja **Bez planu** pokazuje treningi niezwiązane z planem, a **Usunięte plany** odszukuje wpisy po usunięciu powiązanego planu. Lista pokazuje do 25 treningów na stronie. **Eksportuj wyniki CSV** pobiera wszystkie wpisy pasujące do filtrów. Do przywracania danych użyj kopii JSON.
 - W szczegółach ćwiczenia starsze wyniki znajdziesz pod strzałkami przy wykresie, gdy ćwiczenie ma ponad 12 zapisanych sesji.
 - W widoku **Progres** liczba sesji, ostatnia data i rekord dla każdego ćwiczenia są obliczane w jednym przebiegu historii. Kilka bloków tego samego ćwiczenia w treningu liczy się jako jedna sesja.
 

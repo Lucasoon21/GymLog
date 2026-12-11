@@ -7,7 +7,7 @@ import {
   action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
 } from './view.js';
 
-import { dateInput, editedWorkout, historyCsv, historyExercise, historyMatches, parseSetValue, reminderCalendar } from './journal.js';
+import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
 import { SYNC_BASELINE_KEY, syncDirection, syncFingerprint, syncRequest } from './sync.js';
 
 const root = document.querySelector('#app');
@@ -27,7 +27,8 @@ try {
 const ui = {
   page: state.active ? 'workout' : 'home', stack: [], draft: null, baseline: null,
   editing: false, query: '', group: '', filter: 'all', searchTarget: null,
-  historyQuery: '', historyDays: 0, historyPage: 0, weekOffset: 0, scheduleDay: 0, historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
+  historyQuery: '', historyDays: 0, historyPlan: '', historyPage: 0, weekOffset: 0, scheduleDay: 0,
+  historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
   metric: 'weight', trendPage: 0, trendSession: null, selectedSession: null, install: null,
   syncAvailable: window.isSecureContext && location.protocol !== 'file:'
 };
@@ -350,7 +351,7 @@ function exportData() {
 }
 
 function matchedHistory() {
-  return historyMatches(state.history,catalog(),ui.historyQuery,ui.historyDays);
+  return filteredHistory(state,catalog(),ui);
 }
 
 function redrawHistory() {
@@ -419,6 +420,7 @@ function restoreData(data) {
   ui.draft = null;
   ui.historyDraft = null;
   ui.historyBaseline = null;
+  ui.historyPlan = '';
   ui.focusKey = null;
   restSeen = restSeconds(data.active) ? data.active.restUntil : null;
   show(data.active ? 'workout' : 'settings');
@@ -572,7 +574,13 @@ const actions = {
     if (commit(data => {
       data.plans = data.plans.filter(item => item.id !== id);
       if (data.schedule) data.schedule = data.schedule.map(planId => planId === id ? null : planId);
-    })) render();
+    })) {
+      if (ui.historyPlan === 'plan:' + id) {
+        ui.historyPlan = state.history.some(session => session.planId === id) ? 'deleted' : '';
+        ui.historyPage = 0;
+      }
+      render();
+    }
   }),
   favorite: id => {
     if (commit(data => {
@@ -708,7 +716,13 @@ const actions = {
     ui.historyDraft.exercises = ui.historyDraft.exercises.filter(row => row.key !== key);
     render();
   },
-  'history-reset': () => { ui.historyQuery = ''; ui.historyDays = 0; ui.historyPage = 0; render(); },
+  'history-reset': () => {
+    ui.historyQuery = '';
+    ui.historyDays = 0;
+    ui.historyPlan = '';
+    ui.historyPage = 0;
+    render();
+  },
   'history-page': page => {
     ui.historyPage = page;
     redrawHistory();
@@ -833,6 +847,10 @@ document.addEventListener('change',event => {
     if (saved) notify('Harmonogram zapisany');
   } else if (el.id === 'history-days') {
     ui.historyDays = Number(el.value);
+    ui.historyPage = 0;
+    redrawHistory();
+  } else if (el.id === 'history-plan-filter') {
+    ui.historyPlan = el.value;
     ui.historyPage = 0;
     redrawHistory();
   } else if (el.id === 'history-plan' && ui.historyDraft) {

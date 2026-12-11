@@ -274,6 +274,7 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; f
 .edit-row { display: flex; align-items: center; justify-content: space-between; flex-wrap: wrap; gap: .65rem; padding: .65rem; }
 .row-text { min-width: 0; overflow-wrap: anywhere; }
 .toolbar { display: grid; grid-template-columns: minmax(0,1fr) minmax(120px,195px); gap: .6rem; }
+.history-toolbar { grid-template-columns: minmax(0,1fr) repeat(2,minmax(120px,195px)); }
 .search-field {
   display: flex;
   align-items: center;

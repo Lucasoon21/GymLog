@@ -10,8 +10,8 @@ export function dateInput(timestamp) {
 }
 
 export function historyMatches(history, exercises, query, days, now = Date.now()) {
-  const names = new Map(exercises.map(item => [item.id, normalize(item.name)]));
   const terms = normalize(query).split(/\s+/).filter(Boolean);
+  const names = terms.length ? new Map(exercises.map(item => [item.id, normalize(item.name)])) : null;
   const from = new Date(now);
   from.setHours(0,0,0,0);
   from.setDate(from.getDate() - days + 1);
@@ -19,9 +19,25 @@ export function historyMatches(history, exercises, query, days, now = Date.now()
   until.setHours(24,0,0,0);
   return history.filter(session => {
     if (days && (session.endedAt < from.getTime() || session.endedAt >= until.getTime())) return false;
+    if (!names) return true;
     const searchable = [normalize(session.name), ...session.exercises.map(row => names.get(row.id))].join(' ');
     return terms.every(term => searchable.includes(term));
   }).sort((a,b) => b.endedAt - a.endedAt);
+}
+
+export function filteredHistory(state,exercises,ui,now = Date.now()) {
+  const { historyPlan,historyQuery,historyDays } = ui;
+  let workouts = state.history;
+  if (historyPlan === 'none') {
+    workouts = workouts.filter(session => session.planId === null);
+  } else if (historyPlan === 'deleted') {
+    const planIds = new Set(state.plans.map(plan => plan.id));
+    workouts = workouts.filter(session => session.planId !== null && !planIds.has(session.planId));
+  } else if (historyPlan?.startsWith('plan:')) {
+    const id = historyPlan.slice(5);
+    workouts = workouts.filter(session => session.planId === id);
+  }
+  return historyMatches(workouts,exercises,historyQuery,historyDays,now);
 }
 
 export function parseSetValue(rawValue, field) {
