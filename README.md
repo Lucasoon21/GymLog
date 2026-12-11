@@ -35,6 +35,8 @@ Katalog zawiera 24 ćwiczenia z krótkimi opisami lub instrukcjami techniki. Osi
 
 W zakładce **Plany → Harmonogram** kliknij dzień tygodnia i przypisz do niego plan. Ustawienie powtarza się co tydzień. Kalendarz pokazuje zapisane treningi, a licznik zalicza dzień, gdy w danym dniu zapisana została sesja z przypisanego planu. W dniu z przypisanym planem ekran startowy wyświetli go jako pierwszy.
 
+W sekcji **Przypomnienia** wybierz godzinę i pobierz plik .ics. Zaimportuj go do kalendarza na telefonie lub komputerze i sprawdź, czy kalendarz włączył alert przy rozpoczęciu wydarzenia. Każdy zaplanowany dzień ma cykl tygodniowy o wybranej godzinie lokalnej. Kalendarz może wyświetlać powiadomienia przy zamkniętym GymLog. Po zmianie planu lub godziny zastąp zaimportowane wydarzenia nowym eksportem.
+
 W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórzeń i opcjonalny ciężar startowy. Aplikacja podpowiada wartości z ostatniego zapisu tego ćwiczenia, a w seriach bez wcześniejszego wyniku korzysta z wartości z planu. Cel powtórzeń jest widoczny podczas sesji.
 
 ## Praca z historią

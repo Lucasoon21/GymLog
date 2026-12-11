@@ -1,4 +1,4 @@
-import { dayKey, MAX_REPS, MAX_WEIGHT, normalize, number, snapshot, uid } from './domain.js';
+import { currentWeek, dayKey, MAX_REPS, MAX_WEIGHT, normalize, number, snapshot, uid } from './domain.js';
 
 export function historyExercise(id, count) {
   return { id,key:uid(),sets:Array.from({ length:count },() => ({ kg:null,reps:null,done:true })) };
@@ -85,4 +85,45 @@ export function historyCsv(history, exercises) {
     }
   }
   return '\uFEFF' + rows.map(row => row.map(csvCell).join(';')).join('\r\n') + '\r\n';
+}
+
+const calendarText = value => value.replaceAll('\\','\\\\').replace(/\r\n|\r|\n/g,'\\n')
+  .replaceAll(',','\\,').replaceAll(';','\\;').replace(/[\x00-\x08\x0B\x0C\x0E-\x1F\x7F]/g,'');
+
+function foldCalendarLine(line) {
+  const encoder = new TextEncoder();
+  let text = '';
+  let bytes = 0;
+  for (const char of line) {
+    const length = encoder.encode(char).length;
+    if (bytes + length > 75) {
+      text += '\r\n ';
+      bytes = 1;
+    }
+    text += char;
+    bytes += length;
+  }
+  return text;
+}
+
+export function reminderCalendar(state, time, now = Date.now()) {
+  const match = /^([01]\d|2[0-3]):([0-5]\d)$/.exec(time);
+  if (!match) throw new Error('Wybierz prawidłową godzinę przypomnienia.');
+  const plans = new Map(state.plans.map(plan => [plan.id,plan]));
+  const stamp = new Date(now).toISOString().replace(/[-:]|\.\d{3}/g,'');
+  const lines = ['BEGIN:VCALENDAR','VERSION:2.0','PRODID:-//GymLog//Training reminders//PL','CALSCALE:GREGORIAN'];
+  for (const [index,day] of currentWeek(now).entries()) {
+    const plan = plans.get(state.schedule?.[index]);
+    if (!plan) continue;
+    const date = new Date(day);
+    date.setHours(Number(match[1]),Number(match[2]),0,0);
+    if (date.getTime() <= now) date.setDate(date.getDate()+7);
+    const start = dateInput(date.getTime()).replaceAll('-','') + 'T' + time.replace(':','') + '00';
+    const title = calendarText('GymLog: ' + plan.name);
+    lines.push('BEGIN:VEVENT','UID:' + uid() + '@gymlog.local','DTSTAMP:' + stamp,'DTSTART:' + start,
+      'RRULE:FREQ=WEEKLY','TRANSP:TRANSPARENT','SUMMARY:' + title,
+      'BEGIN:VALARM','TRIGGER:PT0M','ACTION:DISPLAY','DESCRIPTION:' + title,'END:VALARM','END:VEVENT');
+  }
+  if (lines.length === 4) throw new Error('Przypisz plan do przynajmniej jednego dnia tygodnia.');
+  return [...lines,'END:VCALENDAR',''].map(foldCalendarLine).join('\r\n');
 }

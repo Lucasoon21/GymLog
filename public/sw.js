@@ -1,4 +1,4 @@
-const cacheName = 'gymlog-shell-0.3.0-10';
+const cacheName = 'gymlog-shell-0.3.0-11';
 const shell = ['./','./app.css','./app.js','./domain.js','./journal.js','./catalog.js','./view.js',
   './manifest.webmanifest','./hero.jpg','./icon-192.png','./icon-512.png'];
 

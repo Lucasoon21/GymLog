@@ -163,7 +163,11 @@ function scheduleView(state, ui) {
       options.length ? '' : '<div class="after">' + button('Utwórz plan','edit-plan',[null],'secondary','plus') + '</div>') +
     '</div>' + section('Zapisane tego dnia',canLog ? button('Dodaj trening','log-schedule-day',[],'secondary','plus') : '') +
     (workouts.length ? '<div class="card rows">' + workouts.map(workoutRow).join('') + '</div>' :
-      empty('history','Brak zapisanych treningów',''));
+      empty('history','Brak zapisanych treningów','')) +
+    (assignments ? section('Przypomnienia') + '<form id="reminders-form" class="card note">' +
+      '<div class="spread wrap"><label>Godzina przypomnienia<input name="time" type="time" value="18:00" required></label>' +
+      '<button class="btn secondary" type="submit">' + ic('bell') + 'Pobierz plik kalendarza</button></div>' +
+      '<p class="after">Zaimportuj plik w kalendarzu urządzenia i sprawdź ustawienia alertów.</p></form>' : '');
 }
 
 function editor(ui, find) {

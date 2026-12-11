@@ -7,7 +7,7 @@ import {
   action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
 } from './view.js';
 
-import { dateInput, editedWorkout, historyCsv, historyExercise, historyMatches, parseSetValue } from './journal.js';
+import { dateInput, editedWorkout, historyCsv, historyExercise, historyMatches, parseSetValue, reminderCalendar } from './journal.js';
 
 const root = document.querySelector('#app');
 const dialog = document.querySelector('#dialog');
@@ -739,7 +739,14 @@ document.addEventListener('submit',event => {
   event.preventDefault();
   const values = new FormData(form);
   const get = name => String(values.get(name) ?? '').trim();
-  if (form.id === 'plan-form') {
+  if (form.id === 'reminders-form') {
+    try {
+      downloadFile(reminderCalendar(state,get('time')),'text/calendar;charset=utf-8','GymLog-przypomnienia.ics');
+      notify('Dodaj pobrany plik do kalendarza na urządzeniu.');
+    } catch (error) {
+      notify(error.message);
+    }
+  } else if (form.id === 'plan-form') {
     const name = get('plan-name');
     if (!name || !ui.draft.items.length) {
       notify('Podaj nazwę planu i dodaj przynajmniej jedno ćwiczenie.');

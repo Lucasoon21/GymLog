@@ -2,10 +2,26 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
 import { blankState, exerciseHistory, exerciseSummaries, lastSets, newSession, parseBackup, personalBest, planFrom, sessionStats } from '../public/domain.js';
-import { dateInput, editedWorkout, historyCsv, historyMatches } from '../public/journal.js';
+import { dateInput, editedWorkout, historyCsv, historyMatches, reminderCalendar } from '../public/journal.js';
 import { historyResults } from '../public/view.js';
 
 const now = new Date(2026,11,10,12).getTime();
+
+test('calendar reminders target upcoming weekdays at the selected local time', () => {
+  const state = blankState();
+  state.plans[0].name = 'Ł'.repeat(60) + ';\nGóra, dół';
+  state.schedule[0] = state.plans[0].id;
+  state.schedule[4] = state.plans[1].id;
+  const exported = reminderCalendar(state,'17:35',now);
+  const unfolded = exported.replaceAll('\r\n ','');
+  assert.match(unfolded,/DTSTART:20261214T173500/);
+  assert.match(unfolded,/DTSTART:20261211T173500/);
+  assert.equal(unfolded.match(/RRULE:FREQ=WEEKLY/g).length,2);
+  assert.equal(unfolded.match(/TRIGGER:PT0M\r\nACTION:DISPLAY/g).length,2);
+  assert.ok(unfolded.includes('Ł'.repeat(60) + '\\;\\nGóra\\, dół'));
+  assert.ok(exported.split('\r\n').every(line => Buffer.byteLength(line) <= 75));
+  assert.throws(() => reminderCalendar(state,'24:10',now),/godzinę/);
+});
 function workoutDraft() {
   const state = blankState();
   const draft = { ...newSession(state,state.plans[0],now), date:'2026-12-01', name:'Góra ciała' };
