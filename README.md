@@ -27,6 +27,8 @@ Kliknij numer serii, aby przełączyć jej rodzaj między **S** (seria robocza) 
 
 Jeśli w Profilu włączysz automatyczny minutnik, odliczanie rozpocznie się po zaliczeniu serii. Cofnięcie zaliczenia pozostawia bieżące odliczanie i nie ponawia alertu o zakończonej przerwie.
 
+**Wstrzymaj trening** zatrzymuje licznik sesji i kończy rozpoczętą przerwę. Pauza zostaje zapisana także po zamknięciu karty. Użyj **Wznów trening**, aby dalej liczyć czas. Zapisany czas treningu pomija wszystkie pauzy.
+
 Katalog zawiera 24 ćwiczenia z krótkimi opisami lub instrukcjami techniki. Osiem ćwiczeń z gotowych planów ma mapy mięśni i animowane schematy. W bibliotece możesz dodać własne pozycje i korzystać z filtrów, ulubionych oraz ostatnio używanych ćwiczeń.
 
 ## Harmonogram i cele planu

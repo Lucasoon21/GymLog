@@ -1,7 +1,7 @@
 import { builtIn, builtInIds, esc, ic, motionArt, technique } from './catalog.js';
 import {
   blankState, isWorkingSet, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
-  normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, uid
+  normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
   action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
@@ -242,7 +242,7 @@ function toggleSet(key,index) {
   const best = personalBest(state.history,exerciseId);
   const liveBest = Math.max(0,...state.active.exercises.filter(row => row.id === exerciseId)
     .flatMap(row => row.sets.filter(set => set.done && isWorkingSet(set)).map(set => set.kg)));
-  const startRest = done && state.settings.autoRest && state.active.rest > 0;
+  const startRest = done && state.settings.autoRest && state.active.rest > 0 && state.active.pausedAt === undefined;
   if (commit(data => {
     const active = data.active;
     active.exercises.find(row => row.key === key).sets[index] = { ...current,done };
@@ -281,6 +281,7 @@ function finish() {
 }
 
 function setRest(seconds) {
+  if (state.active?.pausedAt !== undefined) return;
   if (commit(data => { data.active.restUntil = seconds > 0 ? Date.now() + seconds*1000 : null; })) {
     restSeen = state.active.restUntil;
     unlockSound();
@@ -532,6 +533,13 @@ const actions = {
       }
     }),
   'toggle-set': toggleSet,
+  'toggle-pause': () => {
+    if (state.active && commit(data => { toggleWorkoutPause(data.active); })) {
+      restSeen = null;
+      render();
+      root.querySelector('[data-action="toggle-pause"]')?.focus();
+    }
+  },
   'workout-set-type': (key,index) => {
     const set = readSet(key,index);
     if (set && commit(data => {

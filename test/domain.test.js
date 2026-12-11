@@ -3,7 +3,7 @@ import test from 'node:test';
 import { builtInIds } from '../public/catalog.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
-  personalBest, planFrom, sessionStats, snapshot
+  personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, workoutElapsed
 } from '../public/domain.js';
 
 function recordedWorkout(start = 1000) {
@@ -33,6 +33,22 @@ test('a session restores past values as suggestions and honours the planned set 
   const copy = planFrom(saved);
   assert.equal(copy.items[0].count, 1);
   assert.equal(copy.items[0].id, 'bench');
+});
+
+test('workout pauses survive reloading and do not count towards saved duration', () => {
+  const { state,session } = recordedWorkout();
+  session.restUntil = 5000;
+  toggleWorkoutPause(session,3000);
+  assert.equal(session.restUntil,null);
+  const { active } = parseBackup(JSON.stringify({ ...state,active:session }),builtInIds);
+  assert.equal(workoutElapsed(active,13000),2000);
+  toggleWorkoutPause(active,13000);
+  assert.equal(workoutElapsed(active,15000),4000);
+  toggleWorkoutPause(active,15000);
+  const finished = snapshot(active,23000);
+  assert.equal(finished.pausedAt,undefined);
+  assert.equal(workoutElapsed(finished),4000);
+  assert.deepEqual(parseBackup(JSON.stringify({ ...state,history:[finished] }),builtInIds).history,[finished]);
 });
 
 test('progress combines multiple blocks of the same exercise inside one session', () => {

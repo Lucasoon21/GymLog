@@ -32,9 +32,12 @@ const sessionValid = session => session && id(session.id) && id(session.name) &&
   (session.planId === null || id(session.planId)) && date(session.startedAt) &&
   string(session.notes, 1000) && integer(session.rest, 0, MAX_REST) &&
   (session.restUntil === null || date(session.restUntil)) &&
+  (session.pausedAt === undefined || (date(session.pausedAt) && session.pausedAt >= session.startedAt)) &&
+  (session.pausedMs === undefined || date(session.pausedMs)) &&
   list(session.exercises, exerciseValid) && unique(session.exercises, 'key');
 const historyValid = session => sessionValid(session) && date(session.endedAt) &&
   session.endedAt >= session.startedAt && session.exercises.length > 0 &&
+  session.pausedAt === undefined && (session.pausedMs ?? 0) <= session.endedAt - session.startedAt &&
   session.exercises.every(exercise => exercise.sets.every(set => set.done));
 
 export function blankState() {
@@ -144,11 +147,32 @@ export function newSession(state, plan, now = Date.now()) {
   };
 }
 
+export function workoutElapsed(session, now = Date.now()) {
+  const end = session.endedAt ?? session.pausedAt ?? now;
+  return Math.max(0,end - session.startedAt - (session.pausedMs ?? 0));
+}
+
+export function toggleWorkoutPause(session, now = Date.now()) {
+  if (session.pausedAt !== undefined) {
+    session.pausedMs = (session.pausedMs ?? 0) + Math.max(0,now - session.pausedAt);
+    delete session.pausedAt;
+  } else {
+    session.pausedAt = Math.max(session.startedAt,now);
+    session.restUntil = null;
+  }
+}
+
 export function snapshot(session, endedAt = Date.now()) {
   const exercises = session.exercises.map(exercise => ({
     ...exercise, sets: exercise.sets.filter(set => set.done).map(set => ({ ...set }))
   })).filter(exercise => exercise.sets.length);
-  return exercises.length ? { ...session, endedAt: Math.max(endedAt, session.startedAt), restUntil: null, exercises } : null;
+  if (!exercises.length) return null;
+  const { pausedAt,...saved } = session;
+  const end = Math.max(endedAt,saved.startedAt);
+  const pausedMs = Math.min(end-saved.startedAt,
+    (saved.pausedMs ?? 0) + Math.max(0,end - (pausedAt ?? end)));
+  return { ...saved,...(pausedMs || saved.pausedMs !== undefined ? { pausedMs } : {}),
+    endedAt:end,restUntil:null,exercises };
 }
 
 export function planFrom(session, suffix = ' – kopia') {

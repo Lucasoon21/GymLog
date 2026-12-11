@@ -1,5 +1,5 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
-import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats } from './domain.js';
+import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, workoutElapsed } from './domain.js';
 
 import { dateInput, historyMatches } from './journal.js';
 
@@ -8,7 +8,7 @@ const shortDate = new Intl.DateTimeFormat('pl-PL', { day: 'numeric', month: 'sho
 const longDate = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium' });
 export const fmt = value => format.format(value);
 export const timer = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
-export const duration = session => Math.max(0, Math.floor(((session.endedAt ?? Date.now()) - session.startedAt) / 1000));
+export const duration = session => Math.floor(workoutElapsed(session) / 1000);
 export const restSeconds = session => Math.max(0, Math.ceil(((session?.restUntil ?? 0) - Date.now()) / 1000));
 export const action = (name, ...args) => 'data-action="' + name + '" data-args="' + esc(JSON.stringify(args)) + '"';
 export const button = (label, name, args = [], style = 'secondary', icon = '') =>
@@ -45,7 +45,8 @@ export function layout(state, ui, body) {
       (sectionName === id ? ' aria-current="page"' : '') + '>' + ic(icon) + '<span>' + label + '</span></button>').join('') +
     '</nav><div class="mast-tools">' + iconButton('Biblioteka ćwiczeń','search','browse') +
     '</div></div></header><main id="main" tabindex="-1">' + body + '</main>' +
-    (state.active ? '<aside class="dock" aria-label="Aktywny trening"><div class="dock-inner" id="dock-content">' +
+    (state.active && (state.active.pausedAt === undefined || ui.page !== 'workout') ?
+      '<aside class="dock" aria-label="Aktywny trening"><div class="dock-inner" id="dock-content">' +
     dock(state, ui) + '</div></aside>' : '');
 }
 
@@ -59,7 +60,8 @@ export function dock(state, ui) {
     '<button type="button" class="btn secondary" ' + action('rest-add',15) + '>+15 s</button>' +
     iconButton('Zakończ przerwę','close','rest-stop');
   if (ui.page !== 'workout') return square('play') + '<div class="grow"><strong>' + esc(active.name) +
-    '</strong><small>Trening w toku</small></div>' + button('Wznów','go',['workout'],'primary');
+    '</strong><small>' + (active.pausedAt === undefined ? 'Trening w toku' : 'Trening wstrzymany') +
+    '</small></div>' + button('Otwórz trening','go',['workout'],'primary');
   return square('clock') + '<div class="grow"><strong>Minutnik przerwy</strong><small>Domyślnie ' + active.rest + ' s</small></div>' +
     (active.rest ? button('Włącz','rest-start') : button('Ustaw','workout-settings'));
 }
@@ -267,7 +269,9 @@ function workout(state, ui, find) {
   const focusIndex = active.exercises.findIndex(row => row.key === ui.focusKey);
   const focus = ui.focusKey !== null && focusIndex !== -1;
   const cards = focus ? [active.exercises[focusIndex]] : active.exercises;
-  return heading(active.name,'Trening w toku', '<div class="actions">' +
+  const paused = active.pausedAt !== undefined;
+  return heading(active.name,paused ? 'Trening wstrzymany' : 'Trening w toku', '<div class="actions">' +
+    button(paused ? 'Wznów trening' : 'Wstrzymaj trening','toggle-pause',[],'secondary') +
     button('Ustawienia','workout-settings',[],'secondary','settings') + button('Zakończ','finish',[],'primary','check') + '</div>') +
     metrics(metric('Czas', '<span class="mono" data-workout-clock>' + timer(duration(active)) + '</span>'),
       metric('Serie',stats.count + ' / ' + stats.target),metric('Objętość',fmt(stats.volume),' kg')) +
