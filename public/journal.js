@@ -60,7 +60,7 @@ export function editedWorkout(draft, now = Date.now()) {
       if (kg === null || reps === null) {
         throw new Error('Każda seria wymaga ciężaru (0–2000 kg) i powtórzeń (1–999).');
       }
-      return { kg,reps,done:true };
+      return { kg,reps,done:true,...(set.warmup ? { warmup:true } : {}) };
     })
   }));
   return snapshot({ ...session,name,exercises,startedAt:Math.max(0,end.getTime()-elapsed) },end.getTime());
@@ -74,12 +74,13 @@ function csvCell(value) {
 
 export function historyCsv(history, exercises) {
   const names = new Map(exercises.map(item => [item.id,item.name]));
-  const rows = [['Data','Trening','Ćwiczenie','Seria','Ciężar (kg)','Powtórzenia','Objętość (kg)','Notatka']];
+  const rows = [['Data','Trening','Ćwiczenie','Seria','Ciężar (kg)','Powtórzenia','Objętość (kg)','Notatka','Rodzaj serii']];
   for (const session of history) {
     for (const row of session.exercises) {
       for (const [index,set] of row.sets.entries()) {
         rows.push([dateInput(session.endedAt),session.name,names.get(row.id),index+1,
-          String(set.kg).replace('.',','),set.reps,String(Math.round(set.kg*set.reps*100)/100).replace('.',','),session.notes]);
+          String(set.kg).replace('.',','),set.reps,String(Math.round(set.kg*set.reps*100)/100).replace('.',','),session.notes,
+          set.warmup ? 'Rozgrzewkowa' : 'Robocza']);
       }
     }
   }

@@ -1,6 +1,6 @@
 import { builtIn, builtInIds, esc, ic, motionArt, technique } from './catalog.js';
 import {
-  blankState, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
+  blankState, isWorkingSet, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, uid
 } from './domain.js';
 import {
@@ -171,8 +171,9 @@ function start(plan, template = null) {
   if (template) {
     session.name = template.name;
     session.planId = template.planId;
-    session.exercises = session.exercises.map((row,index) => ({
-      ...row, sets: template.exercises[index].sets.map(set => ({ ...set, done:false }))
+    session.rest = template.rest;
+    session.exercises = template.exercises.map(row => ({
+      ...row,key:uid(),sets:row.sets.map(set => ({ ...set,done:false }))
     }));
   }
   if (commit(data => { data.active = session; })) {
@@ -209,7 +210,12 @@ function readSet(key,index) {
   const fields = [...root.querySelectorAll('[data-set]')].filter(el =>
     el.dataset.key === key && Number(el.dataset.index) === index);
   if (fields.length !== 2 || set.done) return { ...set };
-  return Object.fromEntries([...fields.map(el => [el.dataset.set,parseSetValue(el.value,el.dataset.set)]),['done',false]]);
+  return { ...set,...Object.fromEntries(fields.map(el => [el.dataset.set,parseSetValue(el.value,el.dataset.set)])) };
+}
+
+function focusSetType(name,key,index) {
+  const args = JSON.stringify([key,index]);
+  [...root.querySelectorAll('[data-action="' + name + '"]')].find(el => el.dataset.args === args)?.focus();
 }
 
 function unlockSound() {
@@ -235,7 +241,7 @@ function toggleSet(key,index) {
   const exerciseId = findRow(key).id;
   const best = personalBest(state.history,exerciseId);
   const liveBest = Math.max(0,...state.active.exercises.filter(row => row.id === exerciseId)
-    .flatMap(row => row.sets.filter(set => set.done).map(set => set.kg)));
+    .flatMap(row => row.sets.filter(set => set.done && isWorkingSet(set)).map(set => set.kg)));
   const startRest = done && state.settings.autoRest && state.active.rest > 0;
   if (commit(data => {
     const active = data.active;
@@ -248,7 +254,7 @@ function toggleSet(key,index) {
     if (startRest) restSeen = state.active.restUntil;
     unlockSound();
     render();
-    if (done && best > 0 && current.kg > Math.max(best,liveBest)) {
+    if (done && isWorkingSet(current) && best > 0 && current.kg > Math.max(best,liveBest)) {
       notify('Nowy rekord · ' + fmt(current.kg) + ' kg');
     }
   }
@@ -485,12 +491,14 @@ const actions = {
   start: id => start(state.plans.find(plan => plan.id === id)),
   repeat: id => {
     const session = state.history.find(item => item.id === id);
-    if (session) start(planFrom(session,''),session);
+    if (session) start(null,session);
   },
   'save-template': id => {
     const session = state.history.find(item => item.id === id);
     if (!session) return;
-    if (commit(data => { data.plans.push(planFrom(session,' – plan')); })) {
+    const plan = planFrom(session,' – plan');
+    if (!plan.items.length) { notify('Do utworzenia planu potrzebna jest seria robocza.'); return; }
+    if (commit(data => { data.plans.push(plan); })) {
       notify('Plan zapisany');
       show('plans');
     }
@@ -524,6 +532,15 @@ const actions = {
       }
     }),
   'toggle-set': toggleSet,
+  'workout-set-type': (key,index) => {
+    const set = readSet(key,index);
+    if (set && commit(data => {
+      data.active.exercises.find(row => row.key === key).sets[index] = { ...set,warmup:!set.warmup };
+    })) {
+      render();
+      focusSetType('workout-set-type',key,index);
+    }
+  },
   'workout-settings': settingsDialog,
   'rest-detail': () => modal('Minutnik przerwy','<p class="expanded-clock mono" data-rest-expanded>' +
     timer(restSeconds(state.active)) + '</p><div class="actions after">' +
@@ -560,6 +577,10 @@ const actions = {
   'history-add-set': key => changeHistoryRow(key,row => {
     if (row.sets.length < MAX_SETS) row.sets.push({ ...row.sets.at(-1) });
   }),
+  'history-set-type': (key,index) => {
+    changeHistoryRow(key,row => { row.sets[index].warmup = !row.sets[index].warmup; });
+    focusSetType('history-set-type',key,index);
+  },
   'history-remove-set': (key,index) => changeHistoryRow(key,row => {
     if (row.sets.length > 1) row.sets.splice(index,1);
   }),

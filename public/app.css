@@ -298,6 +298,8 @@ input[type=checkbox] { accent-color: var(--accent); width: 19px; height: 19px; f
 .table-head, .previous { color: var(--muted); font-size: .76rem; }
 .set input { text-align: center; padding-inline: .2rem; font-family: var(--mono); }
 .set.checked .check { color: var(--accent); background: #2d462e; border-color: #56744e; }
+.set-type { min-height: 36px; border: 1px solid currentColor; border-radius: .4rem; background: transparent; padding: 0 .15rem; font-size: .75rem; white-space: nowrap; }
+.set-type[aria-pressed=true] { color: var(--accent); }
 .set.pr input { border-color: #7ba466; }
 .pr-icon { margin-left: .15rem; color: var(--accent); }
 .pr-icon svg { width: 13px; height: 13px; }

@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { blankState, newSession, parseBackup } from '../public/domain.js';
+import { blankState, exerciseHistory, exerciseSummaries, lastSets, newSession, parseBackup, personalBest, planFrom, sessionStats } from '../public/domain.js';
 import { dateInput, editedWorkout, historyCsv, historyMatches } from '../public/journal.js';
 import { historyResults } from '../public/view.js';
 
@@ -34,6 +34,23 @@ test('rejects invalid and future dates or invalid completed sets', () => {
   }
   draft.exercises[0].sets[0].reps = '0';
   assert.throws(() => editedWorkout(draft,now),/powtórzeń/);
+});
+
+test('warmups survive history editing and backups without changing work statistics', () => {
+  const draft = workoutDraft();
+  draft.exercises[0].sets.unshift({ kg:100,reps:5,warmup:true });
+  const session = editedWorkout(draft,now);
+  const state = { ...blankState(),history:[session] };
+  assert.deepEqual(parseBackup(JSON.stringify(state),builtInIds),state);
+  assert.equal(sessionStats(session).count,2);
+  assert.equal(sessionStats(session).volume,580);
+  assert.equal(exerciseHistory([session],'bench')[0].sets.length,1);
+  assert.equal(exerciseSummaries([session]).get('bench').best,72.5);
+  assert.equal(personalBest([session],'bench'),72.5);
+  assert.equal(lastSets([session],'bench')[0].kg,72.5);
+  assert.equal(lastSets([session],'bench',true)[0].kg,100);
+  assert.equal(planFrom(session).items[0].count,1);
+  assert.match(historyCsv([session],builtIn),/"Rozgrzewkowa"/);
 });
 
 test('history search matches exercise and session terms with an inclusive date filter', () => {

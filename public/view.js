@@ -1,5 +1,5 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
-import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats } from './domain.js';
+import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats } from './domain.js';
 
 import { dateInput, historyMatches } from './journal.js';
 
@@ -226,18 +226,29 @@ function search(state, ui, catalog) {
     searchResults(state,ui,catalog) + '</div>';
 }
 
+function setType(set,index,actionName,key) {
+  const type = set.warmup ? 'Rozgrzewkowa' : 'Robocza';
+  return '<button type="button" class="set-type mono" aria-pressed="' + Boolean(set.warmup) +
+    '" aria-label="Seria ' + (index+1) + ', przełącz rozgrzewkę" title="' + type + ' · zmień rodzaj serii" ' +
+    action(actionName,key,index) + '>' + (index+1) + (set.warmup ? ' R' : ' S') + '</button>';
+}
+
 function setTable(state, row, name) {
-  const last = lastSets(state.history,row.id);
+  const previousWork = lastSets(state.history,row.id);
+  const previousWarmup = row.sets.some(set => set.warmup) ? lastSets(state.history,row.id,true) : [];
+  let workIndex = 0;
+  let warmupIndex = 0;
   const best = personalBest(state.history,row.id);
-  const peak = Math.max(...row.sets.filter(set => set.done).map(set => set.kg), 0);
+  const peak = Math.max(...row.sets.filter(set => set.done && isWorkingSet(set)).map(set => set.kg), 0);
   return '<div class="set-table"><div class="set table-head" aria-hidden="true"><span>Seria</span><span>Ostatnio</span>' +
     '<span>kg</span><span>Powt.</span><span></span><span></span></div>' +
     row.sets.map((set,index) => {
       const attrs = ' data-key="' + esc(row.key) + '" data-index="' + index + '"';
-      const pr = best > 0 && set.done && set.kg === peak && peak > best;
+      const last = set.warmup ? previousWarmup[warmupIndex++] : previousWork[workIndex++];
+      const pr = best > 0 && set.done && isWorkingSet(set) && set.kg === peak && peak > best;
       return '<div class="set' + (set.done ? ' checked' : '') + (pr ? ' pr' : '') + '"><span class="mono">' +
-        (index+1) + (pr ? '<span title="Nowy rekord" class="pr-icon">' + ic('trophy') + '</span>' : '') +
-        '</span><span class="previous mono">' + (last[index] ? fmt(last[index].kg) + ' × ' + last[index].reps : '—') + '</span>' +
+        setType(set,index,'workout-set-type',row.key) + (pr ? '<span title="Nowy rekord" class="pr-icon">' + ic('trophy') + '</span>' : '') +
+        '</span><span class="previous mono">' + (last ? fmt(last.kg) + ' × ' + last.reps : '—') + '</span>' +
         '<input type="text" inputmode="decimal" maxlength="8" aria-label="' + esc(name) + ', seria ' + (index+1) +
         ', ciężar" data-set="kg"' + attrs + ' value="' + (set.kg ?? '') + '"' + (set.done ? ' disabled' : '') + '>' +
         '<input type="text" inputmode="numeric" maxlength="3" aria-label="' + esc(name) + ', seria ' + (index+1) +
@@ -343,8 +354,8 @@ function historyEditor(state, ui, find) {
         row.sets.map((set,index) => {
           const attrs = ' data-row="' + esc(row.key) + '" data-index="' + index + '"';
           const fieldLabel = esc(exercise.name) + ', seria ' + (index + 1);
-          return '<div class="history-set"><span>' + (index+1) +
-            '</span><input type="text" inputmode="decimal" maxlength="24" required aria-label="' + fieldLabel +
+          return '<div class="history-set">' + setType(set,index,'history-set-type',row.key) +
+            '<input type="text" inputmode="decimal" maxlength="24" required aria-label="' + fieldLabel +
             ', ciężar" data-history-set="kg"' + attrs + ' value="' + esc(set.kg ?? '') + '">' +
             '<input type="text" inputmode="numeric" maxlength="3" required aria-label="' + fieldLabel +
             ', powtórzenia" data-history-set="reps"' + attrs + ' value="' + esc(set.reps ?? '') + '">' +
@@ -375,7 +386,8 @@ function summary(state, ui, find, catalog) {
 }
 
 function seriesList(sets) {
-  return '<div class="series-list">' + sets.map((set,index) => '<div><span>Seria ' + (index+1) + '</span><strong class="mono">' +
+  return '<div class="series-list">' + sets.map((set,index) => '<div><span>Seria ' + (index+1) +
+    (set.warmup ? ' · Rozgrzewkowa' : '') + '</span><strong class="mono">' +
     fmt(set.kg) + ' kg × ' + set.reps + '</strong></div>').join('') + '</div>';
 }
 

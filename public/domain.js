@@ -15,6 +15,7 @@ const date = value => integer(value, 0, 8.64e15);
 const list = (value, validates) => Array.isArray(value) && value.every(validates);
 const unique = (values, key) => new Set(values.map(value => value[key])).size === values.length;
 const setValid = set => set && typeof set.done === 'boolean' &&
+  (set.warmup === undefined || typeof set.warmup === 'boolean') &&
   (set.kg === null ? !set.done : number(set.kg, 0, MAX_WEIGHT)) &&
   (set.reps === null ? !set.done : integer(set.reps, 1, MAX_REPS));
 const targetsValid = row => (row.targetReps == null || integer(row.targetReps, 1, MAX_REPS)) &&
@@ -94,6 +95,7 @@ export function loadState(storage, builtInIds) {
   return raw ? parseBackup(raw, builtInIds) : blankState();
 }
 
+export const isWorkingSet = set => !set.warmup;
 export const setVolume = set => (set.kg ?? 0) * (set.reps ?? 0);
 export function sessionStats(session) {
   const sets = session.exercises.flatMap(exercise => exercise.sets).filter(set => set.done);
@@ -101,19 +103,20 @@ export function sessionStats(session) {
     count: sets.length,
     target: session.exercises.reduce((total, exercise) => total + exercise.sets.length, 0),
     reps: sets.reduce((total, set) => total + set.reps, 0),
-    volume: sets.reduce((total, set) => total + setVolume(set), 0)
+    volume: sets.filter(isWorkingSet).reduce((total, set) => total + setVolume(set), 0)
   };
 }
 
-export function lastSets(history, exerciseId) {
+export function lastSets(history, exerciseId, warmup = false) {
   let latest = -Infinity;
   let sets = [];
   for (const session of history) {
     if (session.endedAt <= latest) continue;
-    const row = session.exercises.find(item => item.id === exerciseId);
+    const row = session.exercises.find(item => item.id === exerciseId &&
+      item.sets.some(set => Boolean(set.warmup) === warmup));
     if (row) {
       latest = session.endedAt;
-      sets = row.sets;
+      sets = row.sets.filter(set => Boolean(set.warmup) === warmup);
     }
   }
   return sets;
@@ -152,16 +155,16 @@ export function planFrom(session, suffix = ' – kopia') {
   return {
     id: uid(), name: session.name.slice(0, 120 - suffix.length) + suffix, rest: session.rest,
     items: session.exercises.map(({ id, sets, targetReps, startKg }) => ({
-      id, count: sets.length, key: uid(),
+      id, count: sets.filter(isWorkingSet).length, key: uid(),
       ...(targetReps == null ? {} : { targetReps }),
       ...(startKg == null ? {} : { startKg })
-    }))
+    })).filter(item => item.count)
   };
 }
 
 export function exerciseHistory(history, exerciseId) {
   return history.flatMap(session => {
-    const sets = session.exercises.filter(row => row.id === exerciseId).flatMap(row => row.sets);
+    const sets = session.exercises.filter(row => row.id === exerciseId).flatMap(row => row.sets.filter(isWorkingSet));
     return sets.length ? [{ id: session.id, end: session.endedAt, sets,
       peak: Math.max(...sets.map(set => set.kg)), volume: sets.reduce((sum, set) => sum + setVolume(set), 0) }] : [];
   }).sort((a, b) => a.end - b.end);
@@ -171,7 +174,7 @@ export function personalBest(history, exerciseId) {
   let best = 0;
   for (const session of history) {
     for (const row of session.exercises) {
-      if (row.id === exerciseId) best = Math.max(best, ...row.sets.map(set => set.kg));
+      if (row.id === exerciseId) best = Math.max(best, ...row.sets.filter(isWorkingSet).map(set => set.kg));
     }
   }
   return best;
@@ -182,6 +185,8 @@ export function exerciseSummaries(history) {
   for (const session of history) {
     const counted = new Set();
     for (const row of session.exercises) {
+      const sets = row.sets.filter(isWorkingSet);
+      if (!sets.length) continue;
       let summary = summaries.get(row.id);
       if (!summary) {
         summary = { count: 0, latest: session.endedAt, best: 0 };
@@ -192,7 +197,7 @@ export function exerciseSummaries(history) {
         counted.add(row.id);
       }
       summary.latest = Math.max(summary.latest, session.endedAt);
-      summary.best = Math.max(summary.best, ...row.sets.map(set => set.kg));
+      summary.best = Math.max(summary.best, ...sets.map(set => set.kg));
     }
   }
   return summaries;
