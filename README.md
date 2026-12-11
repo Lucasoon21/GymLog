@@ -39,6 +39,8 @@ W sekcji **Przypomnienia** wybierz godzinę i pobierz plik .ics. Zaimportuj go d
 
 W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórzeń i opcjonalny ciężar startowy. Aplikacja podpowiada wartości z ostatniego zapisu tego ćwiczenia, a w seriach bez wcześniejszego wyniku korzysta z wartości z planu. Cel powtórzeń jest widoczny podczas sesji.
 
+Pole **Przerwa (s)** przy ćwiczeniu w planie ustawia czas automatycznego minutnika po zaliczeniu jego serii. W trakcie treningu możesz zmienić ten czas przyciskiem **Ustaw przerwę** na karcie ćwiczenia. Puste pole używa przerwy planu lub sesji, a 0 wyłącza automatyczną przerwę dla tego ćwiczenia.
+
 ## Praca z historią
 
 - **Historia → Dodaj trening z datą** pozwala wpisać wcześniejszy trening i powiązać go z planem.

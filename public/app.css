@@ -464,5 +464,5 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 .schedule-nav { margin-bottom: .65rem; }
 .schedule-tally { margin-top: .55rem; font-size: .88rem; }
 .plan-item { padding: .8rem; }
-.plan-fields { display: grid; grid-template-columns: repeat(3,minmax(0,1fr)); gap: .55rem; margin-top: .65rem; }
+.plan-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,108px),1fr)); gap: .55rem; margin-top: .65rem; }
 .training-target { color: var(--accent); }

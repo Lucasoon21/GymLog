@@ -1,5 +1,5 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
-import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, workoutElapsed } from './domain.js';
+import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, workoutElapsed } from './domain.js';
 
 import { dateInput, historyMatches } from './journal.js';
 
@@ -193,7 +193,9 @@ function editor(ui, find) {
         '" type="number" min="1" max="' + MAX_REPS + '" value="' + esc(row.targetReps ?? '') + '" placeholder="—"></label>' +
         '<label>Start (kg)<input aria-label="Ciężar startowy: ' + label + '" data-plan-field="startKg" data-key="' + key +
         '" type="text" inputmode="decimal" maxlength="24" value="' + esc(row.startKg ?? '') +
-        '" placeholder="—"></label></div></article>';
+        '" placeholder="—"></label><label>Przerwa (s)<input aria-label="Przerwa: ' + label +
+        '" data-plan-field="rest" data-key="' + key + '" type="number" min="0" max="' + MAX_REST +
+        '" value="' + esc(row.rest ?? '') + '" placeholder="Domyślna"></label></div></article>';
     }).join('') + '</div>' :
       empty('logo','Nie dodano jeszcze ćwiczeń','Wybierz ćwiczenia i ustaw liczbę serii.')) +
     '<button class="btn primary" type="submit">' + ic('check') + 'Zapisz plan</button></form>';
@@ -296,6 +298,7 @@ function workout(state, ui, find) {
         iconButton('Przesuń niżej','down','move-workout',[index,1],index === active.exercises.length-1) : '') +
         iconButton('Usuń ćwiczenie','trash','remove-exercise',[row.key]) + '</div></header>' + setTable(state,row,exercise.name) +
         '<div class="actions after">' + (row.sets.length < MAX_SETS ? button('Dodaj serię','add-set',[row.key],'quiet','plus') : '') +
+        button(row.rest == null ? 'Ustaw przerwę' : 'Przerwa: ' + row.rest + ' s','exercise-rest',[row.key],'quiet','clock') +
         button('Progres ćwiczenia','exercise',[row.id,'trend'],'quiet','chart') + '</div></article>';
     }).join('') + '</div>' : empty('logo','Trening jest pusty','Wybierz pierwsze ćwiczenie z biblioteki.',
     button('Dodaj ćwiczenie','search',['workout'],'primary','plus'))) +

@@ -2,7 +2,7 @@ import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtInIds } from '../public/catalog.js';
 import {
-  blankState, newSession, parseBackup, planFrom, scheduledWeek, snapshot
+  blankState, exerciseRest, newSession, parseBackup, planFrom, scheduledWeek, snapshot
 } from '../public/domain.js';
 
 const monday = new Date(2026,11,7,9).getTime();
@@ -62,4 +62,19 @@ test('data from 0.2.0 still loads and invalid weekly references are rejected', (
   assert.deepEqual(parseBackup(JSON.stringify(state),builtInIds),state);
   state.schedule[1] = 'deleted';
   assert.throws(() => parseBackup(JSON.stringify(state),builtInIds),/Harmonogram/);
+});
+
+test('per-exercise rest overrides, including zero, survive copies and backups', () => {
+  const state = blankState();
+  const plan = state.plans[0];
+  plan.items[0].rest = 0;
+  plan.items[1].rest = 45;
+  const active = newSession(state,plan,monday);
+  assert.deepEqual(active.exercises.slice(0,3).map(row => exerciseRest(active,row)),[0,45,plan.rest]);
+  active.exercises[0].sets[0] = { kg:55,reps:8,done:true };
+  const saved = snapshot(active,monday+1000);
+  assert.equal(planFrom(saved).items[0].rest,0);
+  assert.deepEqual(parseBackup(JSON.stringify({ ...state,active }),builtInIds).active,active);
+  plan.items[0].rest = 601;
+  assert.throws(() => parseBackup(JSON.stringify(state),builtInIds),/kopią/);
 });

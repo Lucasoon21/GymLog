@@ -1,6 +1,6 @@
 import { builtIn, builtInIds, esc, ic, motionArt, technique } from './catalog.js';
 import {
-  blankState, isWorkingSet, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
+  blankState, exerciseRest, isWorkingSet, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
@@ -242,15 +242,17 @@ function toggleSet(key,index) {
     inputs.find(el => current[el.dataset.set] === null)?.focus();
     return;
   }
-  const exerciseId = findRow(key).id;
+  const row = findRow(key);
+  const exerciseId = row.id;
   const best = personalBest(state.history,exerciseId);
   const liveBest = Math.max(0,...state.active.exercises.filter(row => row.id === exerciseId)
     .flatMap(row => row.sets.filter(set => set.done && isWorkingSet(set)).map(set => set.kg)));
-  const startRest = done && state.settings.autoRest && state.active.rest > 0 && state.active.pausedAt === undefined;
+  const rest = exerciseRest(state.active,row);
+  const startRest = done && state.settings.autoRest && rest > 0 && state.active.pausedAt === undefined;
   if (commit(data => {
     const active = data.active;
     active.exercises.find(row => row.key === key).sets[index] = { ...current,done };
-    if (startRest) active.restUntil = Date.now() + active.rest*1000;
+    if (startRest) active.restUntil = Date.now() + rest*1000;
     if (done) {
       data.recent = [exerciseId,...data.recent.filter(id => id !== exerciseId)].slice(0,24);
     }
@@ -505,6 +507,16 @@ function settingsDialog() {
     esc(state.active.name) + '"></label><button class="btn primary" type="submit">Zapisz zmiany</button></form>');
 }
 
+function exerciseRestDialog(key) {
+  const row = findRow(key);
+  if (!row) return;
+  modal('Przerwa dla ćwiczenia','<form id="exercise-rest-form" data-key="' + esc(key) +
+    '" class="flow after"><label>Przerwa (s)<input name="rest" type="number" min="0" max="' + MAX_REST +
+    '" value="' + (row.rest ?? '') + '" placeholder="' + state.active.rest + '"></label>' +
+    '<p>Puste pole używa przerwy sesji. Wpisz 0, aby wyłączyć automatyczny minutnik dla tego ćwiczenia.</p>' +
+    '<button class="btn primary" type="submit">Zapisz przerwę</button></form>');
+}
+
 function goalDialog(id) {
   const goal = state.goals.find(item => item.id === id);
   modal('Cel obciążenia','<form id="goal-form" data-id="' + esc(id) + '" class="flow after"><label>Ciężar docelowy (kg)' +
@@ -620,6 +632,7 @@ const actions = {
     }
   },
   'workout-settings': settingsDialog,
+  'exercise-rest': exerciseRestDialog,
   'rest-detail': () => modal('Minutnik przerwy','<p class="expanded-clock mono" data-rest-expanded>' +
     timer(restSeconds(state.active)) + '</p><div class="actions after">' +
     button('−15 s','rest-add',[-15]) + button('+15 s','rest-add',[15]) +
@@ -647,7 +660,9 @@ const actions = {
     if (!draft || draft.exercises.length) return;
     const plan = state.plans.find(item => item.id === draft.planId);
     if (!plan?.items.length) return;
-    draft.exercises = plan.items.map(item => historyExercise(item.id,item.count));
+    draft.exercises = plan.items.map(item => ({
+      ...historyExercise(item.id,item.count),...(item.rest == null ? {} : { rest:item.rest })
+    }));
     if (!draft.name.trim()) draft.name = plan.name;
     render();
     root.querySelector('[data-history-set="kg"]')?.focus();
@@ -829,12 +844,17 @@ document.addEventListener('submit',event => {
     }
     const items = ui.draft.items.map(item => ({
       ...item,count:Number(item.count),
-      targetReps:parseSetValue(item.targetReps,'reps'),startKg:parseSetValue(item.startKg,'kg')
+      targetReps:parseSetValue(item.targetReps,'reps'),startKg:parseSetValue(item.startKg,'kg'),
+      rest:String(item.rest ?? '').trim() ? Number(item.rest) : null
     }));
     if (ui.draft.items.some((item,index) =>
       (String(item.startKg ?? '').trim() && items[index].startKg === null) ||
       (String(item.targetReps ?? '').trim() && items[index].targetReps === null))) {
       notify('Podaj ciężar od 0 do 2000 kg i od 1 do 999 powtórzeń lub zostaw pola puste.');
+      return;
+    }
+    if (items.some(({ rest }) => rest !== null && (!Number.isInteger(rest) || rest < 0 || rest > MAX_REST))) {
+      notify('Podaj przerwę od 0 do ' + MAX_REST + ' sekund lub zostaw pole puste.');
       return;
     }
     const plan = { ...ui.draft,name,rest:Number(get('plan-rest')),items };
@@ -853,6 +873,16 @@ document.addEventListener('submit',event => {
       data.settings = { ...data.settings,name:get('name'),rest:Number(get('rest')),
         autoRest:values.has('autoRest'),sound:values.has('sound'),onboarded:true };
     })) { unlockSound(); render(); notify('Ustawienia zapisane'); }
+  } else if (form.id === 'exercise-rest-form') {
+    const key = form.dataset.key;
+    const value = get('rest');
+    const rest = value ? Number(value) : null;
+    if (!findRow(key) || (rest !== null && (!Number.isInteger(rest) || rest < 0 || rest > MAX_REST))) return;
+    if (commit(data => { data.active.exercises.find(row => row.key === key).rest = rest; })) {
+      dialog.close();
+      render();
+      notify('Przerwa zapisana');
+    }
   } else if (form.id === 'workout-form') {
     if (!get('name')) { notify('Podaj nazwę sesji.'); return; }
     if (commit(data => {

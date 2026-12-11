@@ -18,11 +18,13 @@ const setValid = set => set && typeof set.done === 'boolean' &&
   (set.warmup === undefined || typeof set.warmup === 'boolean') &&
   (set.kg === null ? !set.done : number(set.kg, 0, MAX_WEIGHT)) &&
   (set.reps === null ? !set.done : integer(set.reps, 1, MAX_REPS));
-const targetsValid = row => (row.targetReps == null || integer(row.targetReps, 1, MAX_REPS)) &&
-  (row.startKg == null || number(row.startKg, 0, MAX_WEIGHT));
-const exerciseValid = row => row && id(row.key) && id(row.id) && targetsValid(row) &&
+const exerciseOptionsValid = row => (row.targetReps == null || integer(row.targetReps, 1, MAX_REPS)) &&
+  (row.startKg == null || number(row.startKg, 0, MAX_WEIGHT)) &&
+  (row.rest == null || integer(row.rest, 0, MAX_REST));
+export const exerciseRest = (session,row) => row.rest ?? session.rest;
+const exerciseValid = row => row && id(row.key) && id(row.id) && exerciseOptionsValid(row) &&
   list(row.sets, setValid) && row.sets.length > 0 && row.sets.length <= MAX_SETS;
-const itemValid = row => row && id(row.key) && id(row.id) && integer(row.count, 1, MAX_SETS) && targetsValid(row);
+const itemValid = row => row && id(row.key) && id(row.id) && integer(row.count, 1, MAX_SETS) && exerciseOptionsValid(row);
 const planValid = plan => plan && id(plan.id) && id(plan.name) &&
   integer(plan.rest, 0, MAX_REST) && list(plan.items, itemValid) && unique(plan.items, 'key');
 const customValid = exercise => exercise && id(exercise.id) && id(exercise.name) &&
@@ -125,13 +127,14 @@ export function lastSets(history, exerciseId, warmup = false) {
   return sets;
 }
 
-export function newExercise(history, exerciseId, count, { targetReps = null, startKg = null } = {}) {
+export function newExercise(history, exerciseId, count, { targetReps = null, startKg = null, rest = null } = {}) {
   const previous = lastSets(history, exerciseId);
   return {
     id: exerciseId,
     key: uid(),
     ...(targetReps === null ? {} : { targetReps }),
     ...(startKg === null ? {} : { startKg }),
+    ...(rest === null ? {} : { rest }),
     sets: Array.from({ length: count }, (_, index) => {
       const set = previous[index];
       return { kg: set?.kg ?? startKg, reps: set?.reps ?? targetReps, done: false };
@@ -178,10 +181,11 @@ export function snapshot(session, endedAt = Date.now()) {
 export function planFrom(session, suffix = ' – kopia') {
   return {
     id: uid(), name: session.name.slice(0, 120 - suffix.length) + suffix, rest: session.rest,
-    items: session.exercises.map(({ id, sets, targetReps, startKg }) => ({
+    items: session.exercises.map(({ id, sets, targetReps, startKg, rest }) => ({
       id, count: sets.filter(isWorkingSet).length, key: uid(),
       ...(targetReps == null ? {} : { targetReps }),
-      ...(startKg == null ? {} : { startKg })
+      ...(startKg == null ? {} : { startKg }),
+      ...(rest == null ? {} : { rest })
     })).filter(item => item.count)
   };
 }
