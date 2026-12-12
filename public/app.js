@@ -26,7 +26,7 @@ try {
 
 const phone = globalThis.matchMedia?.('(max-width: 700px)');
 const ui = {
-  mobile: Boolean(phone?.matches),
+  mobile: Boolean(phone?.matches), openExercise:null, reordering:false,
   page: state.active ? 'workout' : 'home', stack: [], draft: null, baseline: null,
   editing: false, query: '', group: '', filter: 'all', searchTarget: null,
   historyQuery: '', historyDays: 0, historyPlan: '', historyPage: 0, weekOffset: 0, scheduleDay: 0,
@@ -185,6 +185,8 @@ function start(plan, template = null) {
   }
   if (commit(data => { data.active = session; })) {
     ui.focusKey = null;
+    ui.openExercise = null;
+    ui.reordering = false;
     show('workout');
   }
 }
@@ -207,6 +209,9 @@ function pick(exerciseId,count) {
       data.active.exercises.push(exercise);
       data.recent = [exerciseId,...data.recent.filter(id => id !== exerciseId)].slice(0,24);
     })) return;
+    ui.openExercise = exercise.key;
+    ui.focusKey = null;
+    ui.reordering = false;
   } else return;
   dialog.close();
   back();
@@ -629,7 +634,19 @@ const actions = {
   'move-workout': (index,offset) => {
     if (commit(data => { reorder(data.active.exercises,index,offset); })) render();
   },
-  focus: key => { ui.focusKey = key; render(); window.scrollTo(0,0); },
+  'open-exercise': key => {
+    ui.openExercise = key;
+    render();
+    root.querySelector('.expanded-exercise')?.scrollIntoView({ block:'nearest' });
+  },
+  'reorder-mode': () => { ui.reordering = !ui.reordering; render(); },
+  focus: key => {
+    ui.openExercise = key ?? ui.focusKey;
+    ui.focusKey = key;
+    ui.reordering = false;
+    render();
+    window.scrollTo(0,0);
+  },
   'add-set': key => {
     const row = findRow(key);
     if (!row || row.sets.length >= MAX_SETS) return;

@@ -1,4 +1,4 @@
-import { ic, esc, technique, muscleMap, diagram, motionArt } from './catalog.js';
+import { ic, esc, technique, muscleMap, diagram, motionArt, backZones } from './catalog.js';
 import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, workoutElapsed } from './domain.js';
 
 import { dateInput, filteredHistory } from './journal.js';
@@ -49,7 +49,7 @@ export function layout(state, ui, body) {
     '</nav><div class="mast-tools">' + (ui.mobile && ui.page === 'home' ?
       '<button class="icon avatar" aria-label="Profil" ' + action('go','settings') + '>' + (esc(initials) || ic('user')) + '</button>' :
       iconButton('Biblioteka ćwiczeń','search','browse')) +
-    '</div></div></header><main id="main" tabindex="-1">' + body + '</main>' +
+    '</div></div></header><main id="main" data-page="' + ui.page + '" tabindex="-1">' + body + '</main>' +
     (state.active && (state.active.pausedAt === undefined || ui.page !== 'workout') ?
       '<aside class="dock" aria-label="Aktywny trening"><div class="dock-inner" id="dock-content">' +
     dock(state, ui) + '</div></aside>' : '');
@@ -296,6 +296,39 @@ function setTable(state, row, name) {
     }).join('') + '</div>';
 }
 
+function mobileExercise(state,ui,row,exercise,open,index) {
+  const info = Object.hasOwn(technique,row.id) ? technique[row.id] : null;
+  const thumb = info ? '<span aria-hidden="true" class="square thumb">' +
+    muscleMap(info,info.zones.every(zone => backZones.has(zone))) + '</span>' : square('logo');
+  const label = thumb + '<span class="grow"><strong>' + esc(exercise.name) + '</strong><small>' +
+    esc(exercise.group + ' · ' + exercise.equipment) + '</small></span>';
+  const count = row.sets.length;
+  if (ui.reordering) {
+    return '<article class="card compact-row">' + label +
+      iconButton('Przesuń wyżej','up','move-workout',[index,-1],index === 0) +
+      iconButton('Przesuń niżej','down','move-workout',[index,1],index === state.active.exercises.length-1) + '</article>';
+  }
+  if (!open) {
+    return '<button type="button" class="card compact-row" ' + action('open-exercise',row.key) + '>' + label +
+      '<span class="pill mono">' + row.sets.filter(set => set.done).length + '/' + count + '</span></button>';
+  }
+  return '<article class="card expanded-exercise"><header class="compact-row">' + label +
+    iconButton('Szczegóły ćwiczenia','info','exercise',[row.id,'technique']) +
+    '<details><summary aria-label="Opcje ćwiczenia" class="icon">' + ic('dots') + '</summary>' +
+    '<div class="card exercise-menu">' +
+    button(row.rest == null ? 'Ustaw przerwę' : 'Przerwa: ' + row.rest + ' s','exercise-rest',[row.key],'quiet','clock') +
+    button('Usuń ćwiczenie','remove-exercise',[row.key],'danger','trash') + '</div></details></header>' +
+    (row.targetReps ? '<small class="training-target">Cel: ' + row.targetReps + ' powt. na serię</small>' : '') +
+    '<div class="spread set-tools"><span>Liczba serii</span><div class="stepper">' +
+    '<button type="button" aria-label="Zmniejsz liczbę serii" ' + action('remove-set',row.key,count-1) +
+    (count === 1 || row.sets.at(-1).done ? ' disabled' : '') + '>−</button><b>' + count + '</b>' +
+    '<button type="button" aria-label="Zwiększ liczbę serii" ' + action('add-set',row.key) +
+    (count >= MAX_SETS ? ' disabled' : '') + '>+</button></div>' +
+    button('Historia','exercise',[row.id,'trend'],'quiet','chart') + '</div>' +
+    setTable(state,row,exercise.name) +
+    (count < MAX_SETS ? button('Dodaj serię','add-set',[row.key],'quiet','plus') : '') + '</article>';
+}
+
 function workout(state, ui, find) {
   const active = state.active;
   if (!active) return heading('Trening') + empty('logo','Brak aktywnego treningu','Wybierz plan lub rozpocznij trening dowolny.',
@@ -305,18 +338,29 @@ function workout(state, ui, find) {
   const focus = ui.focusKey !== null && focusIndex !== -1;
   const cards = focus ? [active.exercises[focusIndex]] : active.exercises;
   const paused = active.pausedAt !== undefined;
-  return heading(active.name,paused ? 'Trening wstrzymany' : 'Trening w toku', '<div class="actions">' +
+  const open = cards.find(row => row.key === ui.openExercise) ?? cards[0];
+  const mobileHeader = '<header class="spread phone-top">' + iconButton('Zapisz i wyjdź','back','go',['home']) +
+    '<div class="actions">' + (open ? iconButton(focus ? 'Wyjdź z trybu skupienia' : 'Tryb skupienia','focus','focus',[focus ? null : open.key]) : '') +
+    iconButton('Ustawienia treningu','settings','workout-settings') + button('Zakończ','finish',[],'primary') + '</div></header>' +
+    '<div class="spread"><div><div class="eyebrow">' + (paused ? 'Trening wstrzymany' : focus ? 'Tryb skupienia' : 'W trakcie treningu') +
+    '</div><h1>' + esc(active.name) + '</h1></div><button class="pill live" type="button" aria-label="' +
+    (paused ? 'Wznów trening' : 'Wstrzymaj trening') + '" ' + action('toggle-pause') + '>' +
+    (paused ? 'Wznów' : 'Na żywo Ⅱ') + '</button></div>';
+  return (ui.mobile ? mobileHeader : heading(active.name,paused ? 'Trening wstrzymany' : 'Trening w toku', '<div class="actions">' +
     button(paused ? 'Wznów trening' : 'Wstrzymaj trening','toggle-pause',[],'secondary') +
-    button('Ustawienia','workout-settings',[],'secondary','settings') + button('Zakończ','finish',[],'primary','check') + '</div>') +
+    button('Ustawienia','workout-settings',[],'secondary','settings') + button('Zakończ','finish',[],'primary','check') + '</div>')) +
     metrics(metric('Czas', '<span class="mono" data-workout-clock>' + timer(duration(active)) + '</span>'),
       metric('Serie',stats.count + ' / ' + stats.target),metric('Objętość',fmt(stats.volume),' kg')) +
     (focus ? '<div class="spread after">' + button('Wszystkie ćwiczenia','focus',[null],'secondary','back') +
       '<div class="actions">' + iconButton('Poprzednie ćwiczenie','up','focus',[active.exercises[focusIndex-1]?.key ?? null],focusIndex === 0) +
       iconButton('Następne ćwiczenie','down','focus',[active.exercises[focusIndex+1]?.key ?? null],focusIndex === active.exercises.length-1) + '</div></div>' : '') +
-    section('Ćwiczenia',button('Dodaj','search',['workout'],'secondary','plus')) +
+    section('Ćwiczenia',ui.mobile ? (!focus && cards.length > 1 ?
+      button(ui.reordering ? 'Gotowe' : 'Zmień kolejność','reorder-mode',[],'quiet') : '') :
+      button('Dodaj','search',['workout'],'secondary','plus')) +
     (cards.length ? '<div class="flow">' + cards.map(row => {
       const exercise = find(row.id);
       const index = active.exercises.indexOf(row);
+      if (ui.mobile) return mobileExercise(state,ui,row,exercise,row === open,index);
       return '<article class="card exercise-card"><header class="spread wrap"><div class="exercise-title">' +
         square('logo') + '<div><button type="button" class="title-button" ' + action('exercise',row.id,'technique') + '>' +
         esc(exercise.name) + '</button><small>' + esc(exercise.group + ' · ' + exercise.equipment) +
@@ -331,6 +375,7 @@ function workout(state, ui, find) {
         button('Progres ćwiczenia','exercise',[row.id,'trend'],'quiet','chart') + '</div></article>';
     }).join('') + '</div>' : empty('logo','Trening jest pusty','Wybierz pierwsze ćwiczenie z biblioteki.',
     button('Dodaj ćwiczenie','search',['workout'],'primary','plus'))) +
+    (ui.mobile && cards.length ? button('Dodaj ćwiczenie','search',['workout'],'secondary full after','plus') : '') +
     '<section class="after card form-grid"><label>Notatka z treningu<textarea id="workout-notes" maxlength="1000" rows="3" placeholder="np. Zwiększyć ciężar w kolejnej sesji">' +
     esc(active.notes) + '</textarea></label></section><div class="actions after">' +
     button('Zapisz i wyjdź','go',['home'],'secondary','back') + button('Porzuć trening','discard',[],'danger','trash') + '</div>';
@@ -543,16 +588,17 @@ function techniqueView(exercise) {
   const info = Object.hasOwn(technique,exercise.id) ? technique[exercise.id] : null;
   if (!info) return '<div class="card note"><h2>Technika</h2><p>' +
     esc(exercise.description || 'Brak opisu dla tego ćwiczenia.') + '</p></div>';
-  return '<div class="split exercise-details"><article class="card note"><h2>Pracujące mięśnie</h2><div class="muscle-maps">' +
+  return '<div class="split exercise-details"><article class="muscles"><h2>Pracujące mięśnie</h2><div class="card note anatomy"><div class="muscle-maps">' +
     muscleMap(info,false) + muscleMap(info,true) + '</div><div class="legend"><p><i></i><strong>Główne</strong> ' +
-    esc(info.main) + '</p><p><i></i><strong>Pomocnicze</strong> ' + esc(info.assist) + '</p></div></article>' +
+    esc(info.main) + '</p><p><i></i><strong>Pomocnicze</strong> ' + esc(info.assist) + '</p></div></div></article>' +
     '<article class="card note"><h2>Jak wykonać</h2><div class="poses">' + [0,1].map(pose => '<div>' +
     diagram(motionArt(info,pose),'0 0 150 126',pose ? 'Pozycja końcowa' : 'Pozycja wyjściowa','motion-figure') +
     '<small>' + (pose ? 'Pozycja końcowa' : 'Pozycja wyjściowa') + '</small></div>').join('') +
     '</div>' + (globalThis.matchMedia?.('(prefers-reduced-motion: reduce)').matches ? '' :
       '<div class="motion-live">' + diagram(motionArt(info,0),'0 0 150 126','Schemat ruchu','motion-figure') +
       '<button class="btn secondary" type="button" aria-pressed="false" ' + action('motion',exercise.id) + '>' +
-      ic('play') + 'Pokaż ruch</button></div>') + '<ol>' + info.steps.map(step => '<li>' + esc(step) + '</li>').join('') + '</ol></article></div>';
+      ic('play') + 'Pokaż ruch</button></div>') + '</article><section class="tips"><h2>Wskazówki</h2><ol class="card">' +
+    info.steps.map(step => '<li>' + esc(step) + '</li>').join('') + '</ol></section></div>';
 }
 
 function exerciseDetails(state, ui, find) {
@@ -562,14 +608,18 @@ function exerciseDetails(state, ui, find) {
   const favorite = state.favorites.includes(exercise.id);
   const custom = state.custom.some(item => item.id === exercise.id);
   const details = exercise.group + ' · ' + exercise.equipment + (exercise.archived ? ' · W archiwum' : '');
-  return button('Wróć','back',[],'quiet','back') + heading(exercise.name,details,'<div class="actions">' +
+  const phoneHeader = '<header class="spread phone-top">' + iconButton('Wróć','back','back') +
+    '<strong>Szczegóły ćwiczenia</strong><button class="icon favorite" aria-label="Ulubione" aria-pressed="' +
+    favorite + '" ' + action('favorite',exercise.id) + '>' + ic('heart') + '</button></header><div class="eyebrow">' +
+    esc(details) + '</div><h1>' + esc(exercise.name) + '</h1>';
+  return (ui.mobile && !custom ? phoneHeader : button('Wróć','back',[],'quiet','back') + heading(exercise.name,details,'<div class="actions">' +
     button(favorite ? 'Usuń z ulubionych' : 'Do ulubionych','favorite',[exercise.id],'secondary','heart') +
     (custom ? button('Edytuj ćwiczenie','custom',[exercise.id],'secondary','settings') +
-      button(exercise.archived ? 'Przywróć ćwiczenie' : 'Przenieś do archiwum','archive-exercise',[exercise.id]) : '') + '</div>') +
-    (stats.length ? metrics(metric('Rekord',fmt(best),' kg'),
+      button(exercise.archived ? 'Przywróć ćwiczenie' : 'Przenieś do archiwum','archive-exercise',[exercise.id]) : '') + '</div>')) +
+    (stats.length && (!ui.mobile || ui.detailTab === 'trend') ? metrics(metric('Rekord',fmt(best),' kg'),
       metric('Sesje',stats.length),metric('Ostatnia sesja',shortDate.format(stats.at(-1).end))) : '') +
     '<div class="tabs after">' + button('Technika','detail-tab',['technique'],ui.detailTab === 'technique' ? 'selected' : 'quiet') +
-    button('Historia i progres','detail-tab',['trend'],ui.detailTab === 'trend' ? 'selected' : 'quiet') +
+    button(ui.mobile ? 'Historia serii' : 'Historia i progres','detail-tab',['trend'],ui.detailTab === 'trend' ? 'selected' : 'quiet') +
     '</div><div class="after">' + (ui.detailTab === 'technique' ? techniqueView(exercise) : trend(state,ui,exercise,stats,best)) + '</div>';
 }
 

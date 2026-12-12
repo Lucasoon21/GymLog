@@ -72,7 +72,7 @@ function motionArt(info,position){
     poly(arm,'limb active')+(front?poly(arm.map(right),'limb active'):'')+gear;
 }
 
-export { technique, muscleMap, motionArt, diagram };
+export { technique, muscleMap, motionArt, diagram, backZones };
 
 export const builtIn = [
   ['bench', 'Wyciskanie sztangi', 'Klatka', 'Sztanga'],
