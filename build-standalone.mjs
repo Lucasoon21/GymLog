@@ -12,7 +12,7 @@ for (const name of modules) {
   imports['gymlog/' + name] = 'data:text/javascript;base64,' + Buffer.from(source).toString('base64');
 }
 
-const css = (await read('app.css')).replace('./hero.jpg',await embedded('hero.jpg','image/jpeg'));
+const css = (await read('app.css')).replaceAll('./hero.jpg',await embedded('hero.jpg','image/jpeg'));
 const icon = await embedded('icon-192.png','image/png');
 const bootstrap = '<script type="importmap">' + JSON.stringify({ imports }) + '</script>\n' +
   '  <script type="module">import "gymlog/app";</script>';

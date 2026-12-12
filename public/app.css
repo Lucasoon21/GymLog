@@ -412,11 +412,6 @@ body:has(.dock) #toast { bottom: 5rem; }
   body:has(.dock) #toast { bottom: calc(125px + env(safe-area-inset-bottom)); }
   .split { grid-template-columns: minmax(0,1fr); gap: .75rem; }
   .page-head { align-items: start; flex-wrap: wrap; }
-  .hero { min-height: 225px; }
-  .hero::before {
-    background: linear-gradient(90deg,#1a251ce8 6%,#1a251c8c 65%,#1a251c45),
-      url("./hero.jpg") 65% center / cover no-repeat;
-  }
   .exercise-card, .plan-card, .note, .trend { padding: .7rem; }
   .metric { padding: .55rem .48rem; }
   .metric small { font-size: .69rem; }
@@ -467,3 +462,55 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 .plan-item { padding: .8rem; }
 .plan-fields { display: grid; grid-template-columns: repeat(auto-fit,minmax(min(100%,108px),1fr)); gap: .55rem; margin-top: .65rem; }
 .training-target { color: var(--accent); }
+
+@media (max-width: 700px) {
+  :root {
+    --bg: #101211;
+    --panel: #1a1d1b;
+    --raised: #222623;
+    --line: #303632;
+    --text: #f2f5ef;
+    --muted: #a3aca4;
+    font: 14px/1.45 "Segoe UI", system-ui, sans-serif;
+  }
+  .mast { position: static; background: var(--bg); border: 0; }
+  .mast-inner { min-height: 48px; padding: max(8px,env(safe-area-inset-top)) 17px 0; }
+  .brand { font-size: 15px; letter-spacing: -.025em; }
+  .brand .mark { display: none; }
+  .mast nav { z-index: 4; background: #141615; }
+  .mast nav button { font-size: 10px; gap: 4px; }
+  .mast nav button[aria-current] { background: transparent; }
+  .icon { width: 38px; min-height: 38px; background: var(--panel); }
+  .icon.avatar { background: #29352b; color: var(--accent); border-radius: 50%; font-size: 11px; }
+  main { padding: 10px 17px calc(74px + env(safe-area-inset-bottom)); }
+  h1 { font-size: 34px; line-height: 1.04; letter-spacing: -.055em; font-weight: 780; }
+  h2 { font-size: 15px; }
+  .card { border-radius: 12px; }
+  .section { margin: 13px 0 6px; gap: 8px; }
+  .section .quiet { min-height: 30px; font-size: 11px; padding: 0; }
+  .section .quiet svg { width: 13px; height: 13px; }
+  .eyebrow, .hero small { font: 550 10px/1.45 var(--mono); letter-spacing: .09em; text-transform: uppercase; }
+  .eyebrow { color: var(--muted); margin-bottom: 4px; }
+  .mobile-home > h1 + p { font-size: 12px; margin-top: 7px; }
+  .hero { min-height: 0; margin-top: 16px; border-radius: 13px; }
+  .hero::before { background: linear-gradient(90deg,#1d2620 15%,#1d2620b0 52%,#1d262014), url("./hero.jpg") center 47% / cover; }
+  .hero-content { padding: 15px; }
+  .hero h2 { font-size: 27px; line-height: 1.1; margin: 7px 0 6px; }
+  .hero p { font-size: 11px; }
+  .hero .btn { min-height: 39px; padding-inline: 13px; }
+  .week-card { padding: 10px 11px; font-size: 12px; }
+  .week-card .week { padding: 0; margin-top: 9px; border: 0; }
+  .week-card .week small { font-size: 10px; }
+  .week-card .week button { min-height: 29px; padding: 0; border-radius: 6px; background: #252a26; }
+  .week-card .week .done { background: #324a31; border-color: #446043; }
+  .week-card .week svg { width: 14px; height: 14px; }
+  .week-card .week i { bottom: 2px; }
+  .row { min-height: 59px; padding: 9px 10px; gap: 10px; }
+  .row strong { display: block; font-size: 12px; line-height: 1.28; }
+  .row small { font-size: 10px; margin-top: 4px; }
+  .square, .row .square { width: 34px; height: 34px; background: #2a342c; border-radius: 8px; }
+  .square svg { width: 17px; height: 17px; }
+  .mobile-home .row-value { padding: 3px 6px; border: 1px solid var(--line); border-radius: 6px; color: var(--text); }
+  .mobile-home .row > svg { display: none; }
+  .mobile-home .empty { font-size: 12px; }
+}

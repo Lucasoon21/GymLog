@@ -68,6 +68,7 @@ export function parseBackup(text, builtInIds) {
       !list(state.favorites, id) || !list(state.recent, id) ||
       !list(state.custom, customValid) || !list(state.goals, goalValid) ||
       !state.settings || !string(state.settings.name) || !integer(state.settings.rest, 0, MAX_REST) ||
+      (state.settings.weeklyGoal !== undefined && !integer(state.settings.weeklyGoal,1,99)) ||
       typeof state.settings.autoRest !== 'boolean' || typeof state.settings.sound !== 'boolean' ||
       typeof state.settings.onboarded !== 'boolean' ||
       !unique(state.plans, 'id') || !unique(state.history, 'id') ||

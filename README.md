@@ -16,6 +16,8 @@ Alternatywnie wystarczy uruchomić `node server.mjs`. Port możesz zmienić zmie
 
 ## Pierwszy trening
 
+Na telefonie **Dzisiaj** pokazuje następny trening, tydzień i ostatni zapis. Wybierz **Zmień cel**, aby ustawić liczbę treningów na tydzień. Domyślny cel to 3. Zakładki **Treningi** i **Postępy** odpowiadają widokom **Plany** i **Progres** na komputerze.
+
 1. Kliknij **Plany → Nowy plan** albo wybierz jeden z dwóch gotowych planów.
 2. Dodaj ćwiczenia i ustaw liczbę serii oraz długość przerwy.
 3. Kliknij **Rozpocznij**, wpisz ciężar i powtórzenia, a następnie zaznacz wykonaną serię przyciskiem z haczykiem. W przypadku ćwiczeń z własnym ciężarem w polu kg możesz wpisać 0.

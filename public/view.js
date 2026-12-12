@@ -38,12 +38,17 @@ const navItems = [['home','home','Start'], ['plans','plan','Plany'], ['history',
   ['progress','chart','Progres'], ['settings','user','Profil']];
 
 export function layout(state, ui, body) {
+  const initials = state.settings.name.trim().split(/\s+/).slice(0,2).map(word => word[0]).join('').toLocaleUpperCase('pl');
+  const labels = { home:'Dzisiaj',plans:'Treningi',progress:'Postępy' };
   const sectionName = ({ editor: 'plans', schedule: 'plans', summary: 'history', 'history-edit': 'history', exercise: 'progress' })[ui.page] ?? ui.page;
   return '<header class="mast"><div class="mast-inner"><button class="brand" type="button" ' + action('go','home') +
     '><span class="mark">' + ic('logo') + '</span>GymLog</button><nav aria-label="Nawigacja główna">' +
     navItems.map(([id, icon, label]) => '<button type="button" ' + action('go',id) +
-      (sectionName === id ? ' aria-current="page"' : '') + '>' + ic(icon) + '<span>' + label + '</span></button>').join('') +
-    '</nav><div class="mast-tools">' + iconButton('Biblioteka ćwiczeń','search','browse') +
+      (sectionName === id ? ' aria-current="page"' : '') + '>' + ic(icon) + '<span>' +
+      (ui.mobile ? labels[id] ?? label : label) + '</span></button>').join('') +
+    '</nav><div class="mast-tools">' + (ui.mobile && ui.page === 'home' ?
+      '<button class="icon avatar" aria-label="Profil" ' + action('go','settings') + '>' + (esc(initials) || ic('user')) + '</button>' :
+      iconButton('Biblioteka ćwiczeń','search','browse')) +
     '</div></div></header><main id="main" tabindex="-1">' + body + '</main>' +
     (state.active && (state.active.pausedAt === undefined || ui.page !== 'workout') ?
       '<aside class="dock" aria-label="Aktywny trening"><div class="dock-inner" id="dock-content">' +
@@ -79,7 +84,7 @@ function workoutRow(item) {
     fmt(stats.volume) + ' kg</span>' + ic('arrow') + '</button>';
 }
 
-function home(state) {
+function home(state,ui) {
   const active = state.active;
   const week = scheduledWeek(state);
   const today = dayKey(Date.now());
@@ -90,13 +95,27 @@ function home(state) {
   const thisWeek = week.flatMap(day => day.workouts);
   const volume = thisWeek.reduce((sum, session) => sum + sessionStats(session).volume, 0);
   const hero = '<article class="hero"><div class="hero-content"><small>' +
-    (active ? 'Trening w toku' : scheduled && plan === scheduled ? 'Zaplanowane na dziś' : plan ? 'Szybki start' : 'Trening dowolny') + '</small><h2>' +
+    (active ? 'Trening w toku' : scheduled && plan === scheduled ? 'Zaplanowane na dziś' : plan ? 'Następny trening' : 'Trening dowolny') + '</small><h2>' +
     esc(active?.name ?? plan?.name ?? 'Zacznij trening') + '</h2><p>' +
     (active ? seriesCount(sessionStats(active).count) + ' odnotowane w sesji' : plan ?
     exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) : 'Dodaj ćwiczenia w trakcie sesji.') +
     '</p><div class="actions">' + (active ? button('Wznów trening','go',['workout'],'primary','play') :
       button('Rozpocznij trening','start',[plan?.id ?? null],'primary','play') +
-      (plan ? button('Trening dowolny','start',[null],'secondary') : '')) + '</div></div></article>';
+      (plan && !ui.mobile ? button('Trening dowolny','start',[null],'secondary') : '')) + '</div></div></article>';
+  if (ui.mobile) {
+    const date = new Intl.DateTimeFormat('pl-PL',{ weekday:'long',day:'numeric',month:'long' }).format(Date.now());
+    const name = state.settings.name.trim().split(/\s+/)[0];
+    return '<div class="mobile-home"><div class="eyebrow">' + date + '</div><h1>' +
+      (name ? 'Cześć, ' + esc(name) + '!' : 'Cześć!') + '</h1><p>Gotowy na kolejny trening?</p>' + hero +
+      section('Ten tydzień',button('Zmień cel','weekly-goal',[],'quiet','arrow')) +
+      '<div class="card week-card"><div class="spread"><b>' + thisWeek.length + ' z ' +
+      (state.settings.weeklyGoal ?? 3) + ' treningów</b><small>' + shortDate.format(week[0].date) + ' – ' +
+      shortDate.format(week[6].date) + '</small></div>' + weekGrid(week,todayIndex,'open-schedule') + '</div>' +
+      section('Ostatni trening',button('Zobacz historię','go',['history'],'quiet','arrow')) +
+      (recent.length ? '<div class="card rows">' + workoutRow(recent[0]) + '</div>' :
+        '<p class="card empty">Zapisane treningi pojawią się w historii.</p>') +
+      (!active && plan ? section('Własny trening',button('Rozpocznij','start',[null],'quiet','plus')) : '') + '</div>';
+  }
   return heading(state.settings.name ? 'Cześć, ' + state.settings.name : 'Dziennik treningowy',
     new Intl.DateTimeFormat('pl-PL',{ dateStyle:'full' }).format(Date.now())) +
     hero + '<div class="split"><section>' + section('Ten tydzień',
@@ -135,7 +154,8 @@ function weekGrid(week, selected, command) {
     return '<div><small>' + shortDays[index] + '</small><button type="button" class="' +
       (workouts.length ? 'done ' : '') + (current ? 'today ' : '') + (index === selected ? 'day-selected' : '') +
       '" aria-pressed="' + (index === selected) + '" aria-label="' + esc(label) + '" title="' + esc(label) + '" ' +
-      action(command,index) + '>' + date.getDate() + (plan ? '<i class="' + (completed ? 'completed' : '') + '"></i>' : '') +
+      action(command,index) + '>' + (command === 'open-schedule' && workouts.length ? ic('check') : date.getDate()) +
+      (plan ? '<i class="' + (completed ? 'completed' : '') + '"></i>' : '') +
       '</button></div>';
   }).join('') + '</div>';
 }
@@ -579,7 +599,7 @@ function settings(state, ui) {
 export function renderPage(state, ui, catalog) {
   const find = id => catalog.find(exercise => exercise.id === id);
   const pages = {
-    home: () => home(state), plans: () => plans(state), editor: () => editor(ui,find),
+    home: () => home(state,ui), plans: () => plans(state), editor: () => editor(ui,find),
     schedule: () => scheduleView(state,ui),
     workout: () => workout(state,ui,find), search: () => search(state,ui,catalog),
     history: () => history(state,ui,catalog), summary: () => summary(state,ui,find,catalog),

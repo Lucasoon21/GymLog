@@ -24,7 +24,9 @@ try {
   readError = true;
 }
 
+const phone = globalThis.matchMedia?.('(max-width: 700px)');
 const ui = {
+  mobile: Boolean(phone?.matches),
   page: state.active ? 'workout' : 'home', stack: [], draft: null, baseline: null,
   editing: false, query: '', group: '', filter: 'all', searchTarget: null,
   historyQuery: '', historyDays: 0, historyPlan: '', historyPage: 0, weekOffset: 0, scheduleDay: 0,
@@ -546,6 +548,9 @@ function customDialog(id) {
 }
 
 const actions = {
+  'weekly-goal': () => modal('Cel tygodniowy','<form id="weekly-goal-form" class="flow after">' +
+    '<label>Treningi w tygodniu<input name="count" type="number" min="1" max="99" required value="' +
+    (state.settings.weeklyGoal ?? 3) + '"></label><button class="btn primary">Zapisz cel</button></form>'),
   go: navigate,
   'open-schedule': openSchedule,
   'schedule-day': day => { ui.scheduleDay = day; render(); },
@@ -870,7 +875,13 @@ document.addEventListener('submit',event => {
   event.preventDefault();
   const values = new FormData(form);
   const get = name => String(values.get(name) ?? '').trim();
-  if (form.id === 'sync-form') {
+  if (form.id === 'weekly-goal-form') {
+    const goal = Number(get('count'));
+    if (Number.isInteger(goal) && goal >= 1 && goal <= 99 && commit(data => { data.settings.weeklyGoal = goal; })) {
+      dialog.close();
+      render();
+    }
+  } else if (form.id === 'sync-form') {
     const key = get('key');
     form.reset();
     void synchronize(key);
@@ -988,5 +999,9 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
   });
 }
 
+phone?.addEventListener('change',event => {
+  ui.mobile = event.matches;
+  if (['home','workout','exercise','plans'].includes(ui.page)) render();
+});
 render();
 setInterval(tick,250);
