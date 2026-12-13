@@ -102,7 +102,8 @@ function home(state,ui) {
     (active ? seriesCount(sessionStats(active).count) + ' odnotowane w sesji' : plan ?
     exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) : 'Dodaj ćwiczenia w trakcie sesji.') +
     '</p><div class="actions">' + (active ? button('Wznów trening','go',['workout'],'primary','play') :
-      button('Rozpocznij trening','start',[plan?.id ?? null],'primary','play') +
+      (ui.mobile && !plan ? button('Rozpocznij trening','choose-training',[],'primary','play') :
+        button('Rozpocznij trening','start',[plan?.id ?? null],'primary','play')) +
       (plan && !ui.mobile ? button('Trening dowolny','start',[null],'secondary') : '')) + '</div></div></article>';
   if (ui.mobile) {
     const date = new Intl.DateTimeFormat('pl-PL',{ weekday:'long',day:'numeric',month:'long' }).format(Date.now());
@@ -116,7 +117,7 @@ function home(state,ui) {
       section('Ostatni trening',button('Zobacz historię','go',['history'],'quiet','arrow')) +
       (recent.length ? '<div class="card rows">' + workoutRow(recent[0]) + '</div>' :
         '<p class="card empty">Zapisane treningi pojawią się w historii.</p>') +
-      (!active && plan ? section('Własny trening',button('Rozpocznij','start',[null],'quiet','plus')) : '') + '</div>';
+      (!active && plan ? section('Własny trening',button('Rozpocznij','choose-training',[],'quiet','plus')) : '') + '</div>';
   }
   return heading(state.settings.name ? 'Cześć, ' + state.settings.name : 'Dziennik treningowy',
     new Intl.DateTimeFormat('pl-PL',{ dateStyle:'full' }).format(Date.now())) +
@@ -135,17 +136,22 @@ const shortcut = (icon,title,command,copy = '') => '<button type="button" class=
   (copy ? '<small>' + esc(copy) + '</small>' : '') + '</span>' + ic('arrow') + '</button>';
 
 function plans(state,ui) {
-  if (ui.mobile) return phoneTitle('Szablony','Twoje treningi','Twórz szablony i wykorzystuj je podczas treningu.') +
+  const choosing = ui.page === 'choose';
+  if (ui.mobile || choosing) return (choosing ?
+    phoneBack('Nowy trening','back',iconButton('Dodaj szablon','plus','edit-plan',[null])) +
+    phoneTitle('Szablony','Wybierz trening','Wybierz szablon lub zacznij od pustej sesji.') :
+    phoneTitle('Szablony','Twoje treningi','Twórz szablony i wykorzystuj je podczas treningu.')) +
     section('Zapisane szablony') + (state.plans.length ? '<div class="card rows">' +
       state.plans.map(plan => '<div class="search-row"><button type="button" class="row" ' +
-        action('edit-plan',plan.id) + '>' + square('plan') + '<span class="grow"><strong>' + esc(plan.name) +
-        '</strong><small>' + exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) + '</small></span></button>' +
-        (plan.items.length ? iconButton('Rozpocznij ' + plan.name,'play','start',[plan.id]) : '') +
+        action(choosing && plan.items.length ? 'start' : 'edit-plan',plan.id) + '>' + square('plan') + '<span class="grow"><strong>' + esc(plan.name) +
+        '</strong><small>' + exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) + '</small></span>' +
+        (choosing && plan.items.length ? ic('play') : '') + '</button>' +
+        (!choosing && plan.items.length ? iconButton('Rozpocznij ' + plan.name,'play','start',[plan.id]) : '') +
         iconButton('Opcje ' + plan.name,'dots','plan-options',[plan.id]) + '</div>').join('') + '</div>' :
       empty('plan','Brak szablonów','',button('Nowy szablon','edit-plan',[null],'secondary','plus'))) +
     '<div class="after">' + button('Pusty trening','start',[null],'primary full','plus') + '</div>' +
-    '<div class="card rows after">' + shortcut('plan','Harmonogram','open-schedule') +
-    shortcut('search','Biblioteka ćwiczeń','browse') + '</div>';
+    (choosing ? '' : '<div class="card rows after">' + shortcut('plan','Harmonogram','open-schedule') +
+    shortcut('search','Biblioteka ćwiczeń','browse') + '</div>');
   return heading('Plany treningowe','Wybierz szablon lub ułóż własny.', '<div class="actions">' +
     button('Harmonogram','open-schedule',[],'secondary','plan') +
     button('Nowy plan','edit-plan',[null],'primary','plus') + '</div>') +
@@ -779,7 +785,7 @@ function settings(state, ui) {
 export function renderPage(state, ui, catalog) {
   const find = id => catalog.find(exercise => exercise.id === id);
   const pages = {
-    home: () => home(state,ui), plans: () => plans(state,ui), editor: () => editor(ui,find),
+    home: () => home(state,ui), plans: () => plans(state,ui), choose: () => plans(state,ui), editor: () => editor(ui,find),
     schedule: () => scheduleView(state,ui),
     workout: () => workout(state,ui,find), search: () => search(state,ui,catalog),
     history: () => history(state,ui,catalog), summary: () => summary(state,ui,find,catalog),

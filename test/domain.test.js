@@ -189,3 +189,14 @@ test('installation panel distinguishes offline readiness, updates and installati
   assert.match(ready,/Zainstaluj GymLog/);
   assert.doesNotMatch(installationPanel({offline:'error',installed:true,install:true}),/Zainstaluj|gotowa do pracy/);
 });
+
+test('mobile training picker starts a template or blank session and supports empty plans', () => {
+  const state = blankState();
+  const ui = {mobile:true,page:'choose'};
+  const picker = () => renderPage(state,ui,builtIn);
+  assert.match(picker(),/Wybierz trening/);
+  assert.equal(picker().match(/data-action="start"/g).length,state.plans.length + 1);
+  state.plans = [];
+  assert.match(picker(),/Pusty trening/);
+  assert.match(renderPage(state,{ ...ui,page:'home' },builtIn),/choose-training/);
+});

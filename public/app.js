@@ -588,6 +588,7 @@ const actions = {
     '<label>Treningi w tygodniu<input name="count" type="number" min="1" max="99" required value="' +
     (state.settings.weeklyGoal ?? 3) + '"></label><button class="btn primary">Zapisz cel</button></form>'),
   go: navigate,
+  'choose-training': () => show('choose',true),
   preferences: () => { ui.preferences = true; render(); window.scrollTo(0,0); },
   profile: () => navigate('settings'),
   'plan-options': id => modal(state.plans.find(plan => plan.id === id).name,
@@ -1135,7 +1136,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
 
 phone?.addEventListener('change',event => {
   ui.mobile = event.matches;
-  if (['home','workout','exercise','plans','settings','editor','search','progress','history','summary'].includes(ui.page)) render();
+  if (['home','workout','exercise','plans','choose','settings','editor','search','progress','history','summary'].includes(ui.page)) render();
 });
 render();
 setInterval(tick,250);

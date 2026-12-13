@@ -48,6 +48,8 @@ Mobilne przejścia między widokami i animacje okien respektują systemowe ustaw
 
 Dotknij czasu przerwy, aby otworzyć minutnik. **Wstrzymaj** zatrzymuje tylko przerwę, również po odświeżeniu. **Wróć do serii** zamyka ekran bez wyłączania minutnika.
 
+W **Dzisiaj → Własny trening → Rozpocznij** wybierzesz inny szablon lub pustą sesję. Dotknięcie nazwy gotowego szablonu na tym ekranie rozpoczyna trening. W zakładce **Treningi** nazwa otwiera edytor.
+
 Na telefonie **Dzisiaj** pokazuje następny trening, tydzień i ostatni zapis. Wybierz **Zmień cel**, aby ustawić liczbę treningów na tydzień. Domyślny cel to 3. Zakładki **Treningi** i **Postępy** odpowiadają widokom **Plany** i **Progres** na komputerze.
 
 Podczas treningu na telefonie dotknij ćwiczenia, aby rozwinąć jego serie. Przycisk informacyjny otwiera technikę i historię serii, a menu z trzema kropkami pozwala ustawić przerwę lub usunąć ćwiczenie. Dotknij **Na żywo**, aby wstrzymać licznik.

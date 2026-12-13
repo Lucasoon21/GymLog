@@ -589,10 +589,10 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 }
 
 @media (max-width:700px) {
-  .mast:has(+ main:is([data-page="editor"],[data-page="search"],[data-page="summary"])) { display:none; }
+  .mast:has(+ main:is([data-page="editor"],[data-page="search"],[data-page="summary"],[data-page="choose"])) { display:none; }
   .top-space { width:40px; }
   .search-row > .row { flex:1; }
-  .search-row [data-action="start"] { color:var(--accent); background:#293824; border-radius:50%; }
+  .search-row .icon[data-action="start"] { color:var(--accent); background:#293824; border-radius:50%; }
   .plan-item { padding:10px; }
   .plan-item .spread { gap:6px; flex-wrap:nowrap; }
   .plan-item .row-text { flex:1; font-size:12px; }
@@ -653,3 +653,5 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 
 .offline-state { display:flex; align-items:flex-start; gap:10px; }
 .offline-state svg { width:20px; height:20px; flex:none; color:var(--accent); }
+
+main[data-page="choose"] .row > svg:last-child { color:var(--accent); width:20px; height:20px; }
