@@ -601,3 +601,19 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
   .plan-fields label { font-size:11px; }
   .plan-fields input { padding-inline:5px; }
 }
+
+@media (max-width:700px) {
+  .volume-card { padding:14px; }
+  .volume-card strong { display:block; font:bold 20px var(--mono); overflow-wrap:anywhere; }
+  .volume-card .tabs { flex-shrink:0; }
+  .volume-card .tabs .btn { font-size:11px; padding:6px; min-height:32px; }
+  .volume-bars { display:grid; grid-template-columns:repeat(7,1fr); margin-top:14px; }
+  .volume-column { display:flex; flex-direction:column; justify-content:end; align-items:center; gap:8px; height:106px; border:none; background:none; padding:0; font:10px var(--mono); color:var(--muted); }
+  .volume-column span { width:52%; background:#53704b; min-height:3px; border-radius:5px 5px 2px 2px; }
+  .volume-column .peak { background:var(--accent); }
+  .journal-tabs { display:flex; margin-top:14px; }
+  .journal-tabs .btn { flex:1; }
+  .filter-panel summary { font-size:13px; color:var(--accent); cursor:pointer; padding:8px 0; }
+  .result-header { font-size:11px; }
+  .result-header .btn { font-size:11px; padding:6px; }
+}

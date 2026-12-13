@@ -762,6 +762,9 @@ const actions = {
     ui.historyDraft.exercises = ui.historyDraft.exercises.filter(row => row.key !== key);
     render();
   },
+  'volume-days': days => { ui.volumeDays = days; render(); },
+  'journal-tab': records => { ui.records = records; render(); },
+  'volume-info': label => modal('Objętość treningowa','<p>' + esc(label) + '</p>'),
   'history-reset': () => {
     ui.historyQuery = '';
     ui.historyDays = 0;
@@ -1042,7 +1045,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
 
 phone?.addEventListener('change',event => {
   ui.mobile = event.matches;
-  if (['home','workout','exercise','plans','settings','editor','search'].includes(ui.page)) render();
+  if (['home','workout','exercise','plans','settings','editor','search','progress','history','summary'].includes(ui.page)) render();
 });
 render();
 setInterval(tick,250);

@@ -4,7 +4,7 @@ import { builtIn, builtInIds } from '../public/catalog.js';
 import { searchResults } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
-  personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, workoutElapsed
+  personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
 } from '../public/domain.js';
 
 function recordedWorkout(start = 1000) {
@@ -130,4 +130,16 @@ test('paused rest survives backup but ends when pausing or saving a workout', ()
   assert.throws(() => parseBackup(JSON.stringify(state),builtInIds));
   toggleWorkoutPause(session,3000);
   assert.equal(session.restPaused,undefined);
+});
+
+test('rolling volume includes boundary days once and skips future sets and warmups', () => {
+  const { saved } = recordedWorkout();
+  saved.exercises[0].sets.push({ done:true,kg:20,reps:10,warmup:true });
+  const date = offset => new Date(2026,3,1+offset).getTime();
+  const history = [-30,-29,-7,-6,-6,0,1].map(offset => ({ ...saved,endedAt:date(offset) }));
+  assert.deepEqual(volumePeriods(history,7,date(0)).map(p => p.volume),[1160,0,0,0,0,0,580]);
+  const month = volumePeriods(history,30,date(0));
+  assert.equal(month[0].start.getTime(),date(-29));
+  assert.equal(month[6].end.getTime(),date(1));
+  assert.equal(month.reduce((sum,p) => sum+p.volume,0),2900);
 });

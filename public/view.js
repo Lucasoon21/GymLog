@@ -1,5 +1,5 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt, backZones } from './catalog.js';
-import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, workoutElapsed } from './domain.js';
+import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, volumePeriods, workoutElapsed } from './domain.js';
 
 import { dateInput, filteredHistory } from './journal.js';
 
@@ -406,14 +406,39 @@ function workout(state, ui, find) {
 
 const historyPeriods = [[0,'Cała historia'],[7,'Ostatnie 7 dni'],[30,'Ostatnie 30 dni'],[90,'Ostatnie 90 dni']];
 
+function volumeCard(history,days = 7) {
+  const periods = volumePeriods(history,days);
+  const peak = Math.max(...periods.map(p => p.volume));
+  const total = periods.reduce((sum,p) => sum+p.volume,0);
+  return '<section class="card volume-card"><div class="spread"><div><small>Objętość treningowa</small><strong>' +
+    fmt(total) + ' kg</strong></div><div class="tabs">' + [7,30].map(n =>
+      button(n + ' dni','volume-days',[n],days === n ? 'selected' : 'quiet')).join('') +
+    '</div></div><div class="volume-bars">' + periods.map(({start,end,volume}) => {
+      const label = shortDate.format(start) + (days === 7 ? '' : ' – ' + shortDate.format(end.getTime()-1)) +
+        ' · ' + fmt(volume) + ' kg';
+      return '<button type="button" class="volume-column" aria-label="' + label + '" title="' + label + '" ' +
+        action('volume-info',label) + '><span class="' + (peak && volume === peak ? 'peak' : '') +
+        '" style="height:' + (peak ? volume/peak*80 : 0) + 'px"></span>' +
+        (days === 7 ? shortDays[(start.getDay()+6)%7] : start.getDate() + '.' + (start.getMonth()+1)) + '</button>';
+    }).join('') + '</div></section>';
+}
+
 function history(state, ui, catalog) {
+  const header = ui.mobile ? phoneTitle('Dziennik','Historia','Twoje zakończone treningi i wyniki.') +
+    volumeCard(state.history,ui.volumeDays) + '<div class="tabs journal-tabs">' +
+    button('Treningi','journal-tab',[false],ui.records ? 'quiet' : 'selected') +
+    button('Rekordy','journal-tab',[true],ui.records ? 'selected' : 'quiet') + '</div>' : '';
+  if (ui.mobile && ui.records) return header + records(state,catalog);
   const found = filteredHistory(state,catalog,ui);
   const plans = [['','Wszystkie plany'],['none','Bez planu'],...state.plans.map(plan => ['plan:' + plan.id,plan.name])];
   const planIds = new Set(state.plans.map(plan => plan.id));
   if (ui.historyPlan === 'deleted' || state.history.some(session => session.planId !== null && !planIds.has(session.planId))) {
     plans.push(['deleted','Usunięte plany']);
   }
-  return heading('Historia treningów','',button('Dodaj trening z datą','edit-history',[null],'primary','plus')) +
+  const add = button(ui.mobile ? 'Dodaj' : 'Dodaj trening z datą','edit-history',[null],'primary','plus');
+  return (ui.mobile ? header + section('Ostatnie treningi',add) : heading('Historia treningów','',add)) +
+    (ui.mobile && state.history.length ? '<details class="filter-panel"' +
+      (ui.historyQuery || ui.historyDays || ui.historyPlan ? ' open' : '') + '><summary>Szukaj i filtruj</summary>' : '') +
     (state.history.length ? '<div class="toolbar history-toolbar"><label class="search-field">' + ic('search') +
     '<input id="history-query" type="search" placeholder="Szukaj treningu lub ćwiczenia" aria-label="Szukaj treningu lub ćwiczenia" value="' +
     esc(ui.historyQuery) + '"></label><label class="sr-only" for="history-days">Okres</label><select id="history-days">' +
@@ -422,7 +447,7 @@ function history(state, ui, catalog) {
     '</select><label class="sr-only" for="history-plan-filter">Plan treningowy</label><select id="history-plan-filter">' +
     plans.map(([id,label]) => '<option value="' + esc(id) + '"' +
       ((ui.historyPlan ?? '') === id ? ' selected' : '') + '>' + esc(label) + '</option>').join('') +
-    '</select></div><div class="after" id="history-results">' + historyResults(found,ui.historyPage) + '</div>' :
+    '</select></div>' + (ui.mobile ? '</details>' : '') + '<div class="after" id="history-results">' + historyResults(found,ui.historyPage) + '</div>' :
     empty('history','Brak zapisanych treningów','Zapisz bieżący trening albo uzupełnij wcześniejszą sesję.',
     button('Rozpocznij trening','go',['plans'],'secondary','play')));
 }
@@ -528,12 +553,18 @@ function weeklyChart(history) {
     period.label + '</small></div>').join('') + '</div></div>';
 }
 
-function progress(state, catalog) {
+function progress(state, catalog, ui) {
+  const weekly = state.history.length ? section('Objętość w tygodniach (kg)') + weeklyChart(state.history) : '';
+  return (ui.mobile ? phoneTitle('Statystyki','Postępy','Sprawdź ciężar, rekordy i objętość.') +
+    volumeCard(state.history,ui.volumeDays) +
+    (weekly ? '<details class="filter-panel after"><summary>Ostatnie 6 tygodni</summary>' + weekly + '</details>' : '') :
+    heading('Progres','Sprawdź ciężar, rekordy i objętość.') + weekly) + records(state,catalog);
+}
+
+function records(state,catalog) {
   const summaries = exerciseSummaries(state.history);
   const rows = summaries.size ? sorted(catalog.filter(exercise => summaries.has(exercise.id))) : [];
-  return heading('Progres','Sprawdź ciężar, rekordy i objętość.') +
-    (state.history.length ? section('Objętość w tygodniach (kg)') + weeklyChart(state.history) : '') +
-    section('Ćwiczenia i rekordy',button('Biblioteka','browse',[],'quiet','search')) +
+  return section('Ćwiczenia i rekordy',button('Biblioteka','browse',[],'quiet','search')) +
     (!rows.length ? empty('trophy','Jeszcze nie ma wyników','Po pierwszym treningu zobaczysz tu ćwiczenia i ich rekordy.') :
       '<div class="card rows">' + rows.map(exercise => {
         const { count,latest,best } = summaries.get(exercise.id);
@@ -682,7 +713,7 @@ export function renderPage(state, ui, catalog) {
     workout: () => workout(state,ui,find), search: () => search(state,ui,catalog),
     history: () => history(state,ui,catalog), summary: () => summary(state,ui,find,catalog),
     'history-edit': () => historyEditor(state,ui,find),
-    exercise: () => exerciseDetails(state,ui,find), progress: () => progress(state,catalog),
+    exercise: () => exerciseDetails(state,ui,find), progress: () => progress(state,catalog,ui),
     settings: () => settings(state,ui)
   };
   return layout(state,ui,pages[ui.page]());

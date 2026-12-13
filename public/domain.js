@@ -106,6 +106,21 @@ export function loadState(storage, builtInIds) {
 
 export const isWorkingSet = set => !set.warmup;
 export const setVolume = set => (set.kg ?? 0) * (set.reps ?? 0);
+// Seven columns spanning local calendar days, including today.
+export function volumePeriods(history, days, now = Date.now()) {
+  const today = new Date(now);
+  const boundary = offset => new Date(today.getFullYear(),today.getMonth(),today.getDate() + 1 - days + offset);
+  const periods = Array.from({ length:7 },(_,i) => ({
+    start:boundary(Math.floor(i*days/7)), end:boundary(Math.floor((i+1)*days/7)), volume:0
+  }));
+  for (const session of history) {
+    if (session.endedAt < periods[0].start || session.endedAt > now) continue;
+    const period = periods.find(item => session.endedAt < item.end);
+    if (period) period.volume += sessionStats(session).volume;
+  }
+  return periods;
+}
+
 export function sessionStats(session) {
   const sets = session.exercises.flatMap(exercise => exercise.sets).filter(set => set.done);
   return {

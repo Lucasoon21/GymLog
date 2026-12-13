@@ -53,6 +53,8 @@ Pole **Przerwa (s)** przy ćwiczeniu w planie ustawia czas automatycznego minutn
 
 ## Praca z historią
 
+Na telefonie **Historia** i **Postępy** pokazują objętość serii roboczych z 7 lub 30 dni, włącznie z dzisiejszym dniem. Dotknij słupka, aby odczytać zakres dat i liczbę kilogramów. Filtry historii dotyczą listy i eksportu CSV. Wykres zawsze obejmuje wszystkie treningi z wybranego okresu.
+
 - **Historia → Dodaj trening z datą** pozwala wpisać wcześniejszy trening i powiązać go z planem.
 - **Plany → Harmonogram → Dodaj trening** otwiera formularz z wybraną datą i przypisanym planem. Po zapisie wrócisz do tego samego dnia, a trening zaliczy plan, jeśli powiązanie odpowiada harmonogramowi.
 - Gdy formularz ma powiązany plan i pustą listę ćwiczeń, kliknij **Wczytaj ćwiczenia z planu**. GymLog skopiuje kolejność ćwiczeń i liczbę serii. Ciężar i powtórzenia wpisz z wykonanego treningu.
