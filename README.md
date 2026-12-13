@@ -28,6 +28,20 @@ Na telefonie otwórz `http://192.168.1.223:4173/`, używając tego samego adresu
 
 Ten podgląd przez HTTP udostępnia aplikację w sieci lokalnej. Dane treningowe pozostają w przeglądarce telefonu. Do testów instalacji PWA, trybu offline i synchronizacji na telefonie użyj HTTPS.
 
+### HTTPS bez dodatkowego serwera proxy
+
+Jeśli masz certyfikat w formacie PEM dla adresu używanego na telefonie oraz odpowiadający mu klucz prywatny, możesz uruchomić HTTPS bezpośrednio w Node. Przechowuj oba pliki poza katalogiem projektu. Przykład w PowerShell zakłada, że certyfikat obejmuje podany adres IP i telefon ufa jego wystawcy.
+
+```powershell
+$env:GYMLOG_HOST = '192.168.1.223'
+$env:GYMLOG_PORT = '4443'
+$env:GYMLOG_TLS_CERT = 'C:\certyfikaty\gymlog-chain.pem'
+$env:GYMLOG_TLS_KEY = 'C:\certyfikaty\gymlog-key.pem'
+npm.cmd start
+```
+
+Otwórz `https://192.168.1.223:4443/` z odpowiednim adresem. Jeśli przeglądarka ostrzega o certyfikacie, sprawdź jego nazwę i wystawcę. Przed zmianą adresu wykonaj kopię JSON, bo HTTP i HTTPS mają osobne zapisy. Bez obu zmiennych TLS serwer używa HTTP. Podanie tylko jednej zatrzymuje start.
+
 ## Pierwszy trening
 
 Mobilne przejścia między widokami i animacje okien respektują systemowe ustawienie ograniczenia ruchu.
@@ -95,13 +109,15 @@ Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym o
 ## Synchronizacja telefonu i komputera
 
 1. Uruchom jeden wspólny serwer GymLog przez `npm start` z ustawioną zmienną `GYMLOG_SYNC_KEY`. Wygeneruj losowy klucz poleceniem `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` i zachowaj go prywatnie.
-2. Udostępnij serwer pod wspólnym adresem HTTPS, korzystając z odwrotnego proxy kierującego cały ruch GymLog do serwera Node. Proxy powinno przesyłać nagłówki `Authorization` i `If-Match`. Na tym samym komputerze możesz też użyć localhost. Synchronizacja wymaga uruchomionego serwera Node.
+2. Udostępnij serwer pod wspólnym adresem HTTPS przez wbudowaną obsługę TLS lub odwrotne proxy kierujące cały ruch GymLog do serwera Node. Proxy powinno przesyłać nagłówki `Authorization` i `If-Match`. Na tym samym komputerze możesz też użyć localhost. Synchronizacja wymaga uruchomionego serwera Node.
 3. Na urządzeniu z dotychczasową historią otwórz **Profil** (na telefonie **Profil → Ustawienia**), wpisz klucz i kliknij **Synchronizuj**. Jeśli historia jest zapisana pod innym adresem lub w samodzielnym HTML, najpierw przenieś ją przez kopię JSON. Na drugim urządzeniu otwórz ten sam adres i ponownie użyj przycisku **Synchronizuj**.
 4. Po treningu użyj **Synchronizuj**, aby wysłać zmiany, a przed kontynuowaniem na drugim urządzeniu użyj tego przycisku, aby pobrać najnowszą kopię. Jeśli obie kopie zmieniły się niezależnie, GymLog poprosi o wybór, którą zachować. Przed wyborem możesz pobrać lokalną kopię JSON.
 
 Serwer przechowuje jedną wspólną kopię o rozmiarze do 10 MB. Domyślna ścieżka `.gymlog-sync.json` jest wykluczona z Gita. Za pomocą `GYMLOG_SYNC_FILE` możesz wskazać plik w trwałym katalogu poza repozytorium. Używaj jednego procesu Node na plik i twórz kopie zapasowe. Każda osoba z kluczem ma dostęp do wspólnej historii i może ją zastąpić.
 
 ## Kod
+
+`node --test` sprawdza m.in. uruchomienie HTTP i niepełną konfigurację TLS. Aby uwzględnić test HTTPS, przed uruchomieniem ustaw `GYMLOG_TEST_OPENSSL` na ścieżkę do OpenSSL 3. Test używa tymczasowego certyfikatu dla 127.0.0.1.
 
 - `public/domain.js` – stan, walidacja kopii, dane treningu i statystyki. Harmonogram grupuje po dniach tylko treningi z wyświetlanego tygodnia.
 - `public/journal.js` – edycja historii, filtry i eksport CSV.

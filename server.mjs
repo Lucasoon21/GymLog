@@ -1,4 +1,5 @@
-import { createServer } from 'node:http';
+import { createServer as httpServer } from 'node:http';
+import { createServer as httpsServer } from 'node:https';
 import { readFile } from 'node:fs/promises';
 import { fileURLToPath } from 'node:url';
 import { createSyncHandler } from './sync-server.mjs';
@@ -33,7 +34,15 @@ const sync = createSyncHandler({
   file:process.env.GYMLOG_SYNC_FILE || fileURLToPath(new URL('./.gymlog-sync.json',import.meta.url))
 });
 
-createServer(async (req, res) => {
+const certPath = process.env.GYMLOG_TLS_CERT;
+const keyPath = process.env.GYMLOG_TLS_KEY;
+if (Boolean(certPath) !== Boolean(keyPath)) {
+  throw new Error('Dla HTTPS podaj jednocześnie GYMLOG_TLS_CERT i GYMLOG_TLS_KEY.');
+}
+const server = certPath ?
+  httpsServer({ cert:await readFile(certPath),key:await readFile(keyPath) }) : httpServer();
+
+server.on('request', async (req, res) => {
   const path = (req.url || '/').split('?')[0];
   if (path === '/api/sync') return sync(req,res);
   const file = Object.hasOwn(files, path) && files[path];
@@ -52,4 +61,9 @@ createServer(async (req, res) => {
   } catch {
     res.writeHead(500).end();
   }
-}).listen(port, host, () => console.log('GymLog: http://' + host + ':' + port));
+});
+
+server.listen(port,host,() => {
+  const address = host.includes(':') ? '[' + host + ']' : host;
+  console.log('GymLog: ' + (certPath ? 'https' : 'http') + '://' + address + ':' + server.address().port);
+});

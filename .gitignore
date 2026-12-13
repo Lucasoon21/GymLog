@@ -2,6 +2,12 @@
 # Dependencies
 node_modules/
 
+# Local TLS material
+*.pem
+*.key
+*.pfx
+*.p12
+
 # GymLog synchronization data
 .gymlog-sync.json*
 
