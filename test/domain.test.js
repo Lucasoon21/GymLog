@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { finishPreview, renderPage, searchResults, setEditor } from '../public/view.js';
+import { finishPreview, installationPanel, renderPage, searchResults, setEditor } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
@@ -179,4 +179,13 @@ test('mobile editor defaults to the last result and keeps editing separate from 
   assert.match(add,/value="42.5"/);
   assert.match(add,/value="9"/);
   assert.doesNotMatch(add,/checked|pozostanie zaliczona/);
+});
+
+test('installation panel distinguishes offline readiness, updates and installation', () => {
+  assert.match(installationPanel({offline:'file'}),/Samodzielny plik/);
+  const ready = installationPanel({offline:'ready',install:true,updateWaiting:true});
+  assert.match(ready,/gotowa do pracy offline/);
+  assert.match(ready,/Nowa wersja/);
+  assert.match(ready,/Zainstaluj GymLog/);
+  assert.doesNotMatch(installationPanel({offline:'error',installed:true,install:true}),/Zainstaluj|gotowa do pracy/);
 });

@@ -650,3 +650,6 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 @keyframes page-in { from { opacity:.55; transform:translateY(5px); } }
 @keyframes sheet-in { from { opacity:.5; transform:translateY(18px); } }
 @keyframes fade-in { from { opacity:0; } }
+
+.offline-state { display:flex; align-items:flex-start; gap:10px; }
+.offline-state svg { width:20px; height:20px; flex:none; color:var(--accent); }

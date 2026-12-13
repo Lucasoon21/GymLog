@@ -733,6 +733,22 @@ function exerciseDetails(state, ui, find) {
     '</div><div class="after">' + (ui.detailTab === 'technique' ? techniqueView(exercise) : trend(state,ui,exercise,stats,best)) + '</div>';
 }
 
+export function installationPanel(ui) {
+  const status = {
+    file:'Samodzielny plik HTML działa bez internetu. Aby zainstalować aplikację, otwórz wersję serwerową przez HTTPS.',
+    unavailable:'Tryb offline wymaga HTTPS lub localhost i obsługi service workerów przez przeglądarkę.',
+    pending:'Przygotowywanie trybu offline…',
+    ready:'Aplikacja jest gotowa do pracy offline.',
+    error:'Nie udało się przygotować trybu offline. Sprawdź połączenie i odśwież stronę.'
+  };
+  return '<h2>GymLog na telefonie</h2><p class="offline-state">' + ic('offline') +
+    '<span>' + status[ui.offline ?? 'unavailable'] + '</span></p>' +
+    (ui.updateWaiting ? '<p>Nowa wersja czeka. Zamknij wszystkie karty GymLog i otwórz aplikację ponownie.</p>' : '') +
+    (ui.installed ? '<p>GymLog działa jako zainstalowana aplikacja.</p>' :
+      ui.install ? button('Zainstaluj GymLog','install',[],'primary after') :
+      ui.syncAvailable ? '<p>W menu przeglądarki wybierz instalację lub dodanie do ekranu głównego, jeśli opcja jest dostępna.</p>' : '');
+}
+
 function settings(state, ui) {
   const prefs = state.settings;
   if (ui.mobile && !ui.preferences) return phoneTitle('Konto','Profil',prefs.name || 'Twoje ustawienia i cele treningowe.') +
@@ -756,8 +772,7 @@ function settings(state, ui) {
       '<label>Klucz synchronizacji<input name="key" type="password" minlength="32" autocomplete="current-password" required></label>' +
       '<button class="btn secondary" type="submit">Synchronizuj</button></form>' :
       '<p>Otwórz GymLog przez HTTPS lub localhost, aby użyć synchronizacji.</p>') +
-    '<h2 class="after">GymLog na telefonie</h2><p>Otwórz aplikację przez HTTPS i użyj polecenia instalacji w menu przeglądarki.</p>' +
-    (ui.install ? '<div class="after">' + button('Zainstaluj GymLog','install',[],'secondary') + '</div>' : '') +
+    '<div class="after" id="installation" aria-live="polite">' + installationPanel(ui) + '</div>' +
     '</section></div>';
 }
 

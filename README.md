@@ -104,6 +104,8 @@ Na telefonie **Historia** i **Postępy** pokazują objętość serii roboczych z
 
 Wersja 0.3.0 jest aplikacją webową PWA działającą lokalnie. Dane należą do konkretnej przeglądarki i adresu aplikacji. Zmiana portu, otwarcie na drugim urządzeniu lub tryb prywatny oznacza osobny zestaw danych. W **Profilu** możesz pobrać i wczytać kopię JSON.
 
+W **Profil → Ustawienia → GymLog na telefonie** sprawdzisz stan przygotowania trybu offline i dostępność aktualizacji. Jeśli przeglądarka udostępni instalację, pojawi się przycisk **Zainstaluj GymLog**.
+
 Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym otwarciu przez localhost lub HTTPS. Do instalacji na telefonie udostępnij katalog `public` przez HTTPS, otwórz go w przeglądarce telefonu i wybierz dodanie do ekranu głównego lub instalację w menu. Dźwięk minutnika działa w otwartej aplikacji, jeśli przeglądarka zezwoliła na odtwarzanie dźwięku. Dane założone w starszej makiecie HTML i dane aplikacji mają osobne formaty.
 
 ## Synchronizacja telefonu i komputera

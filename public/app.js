@@ -4,7 +4,7 @@ import {
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
-  action, button, dock, duration, finishPreview, fmt, historyResults, renderPage, restSeconds, searchResults, setEditor, timer
+  action, button, dock, duration, finishPreview, fmt, historyResults, installationPanel, renderPage, restSeconds, searchResults, setEditor, timer
 } from './view.js';
 
 import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
@@ -32,6 +32,8 @@ const ui = {
   historyQuery: '', historyDays: 0, historyPlan: '', historyPage: 0, weekOffset: 0, scheduleDay: 0,
   historyDraft: null, historyBaseline: null, focusKey: null, exerciseId: null, detailTab: 'technique',
   metric: 'weight', trendPage: 0, trendSession: null, selectedSession: null, install: null,
+  installed: window.matchMedia('(display-mode: standalone)').matches || navigator.standalone === true,
+  offline: location.protocol === 'file:' ? 'file' : 'unavailable',
   syncAvailable: window.isSecureContext && location.protocol !== 'file:'
 };
 let toastTimeout;
@@ -848,8 +850,12 @@ const actions = {
   install: async () => {
     const prompt = ui.install;
     ui.install = null;
-    if (prompt) await prompt.prompt();
-    render();
+    refreshInstallation();
+    try {
+      if (prompt) await prompt.prompt();
+    } catch {
+      notify('Spróbuj zainstalować GymLog z menu przeglądarki.');
+    }
   },
   'close-dialog': () => { confirmed = undefined; syncConflict = undefined; dialog.close(); },
   confirm: () => {
@@ -1081,10 +1087,21 @@ document.addEventListener('submit',event => {
 
 dialog.addEventListener('cancel',() => { confirmed = undefined; syncConflict = undefined; });
 
+function refreshInstallation() {
+  const panel = root.querySelector('#installation');
+  if (panel) panel.innerHTML = installationPanel(ui);
+}
+
+window.addEventListener('appinstalled',() => {
+  ui.installed = true;
+  ui.install = null;
+  refreshInstallation();
+});
+
 window.addEventListener('beforeinstallprompt',event => {
   event.preventDefault();
   ui.install = event;
-  if (ui.page === 'settings') render();
+  refreshInstallation();
 });
 
 window.addEventListener('storage',event => {
@@ -1094,8 +1111,25 @@ window.addEventListener('storage',event => {
 });
 
 if ('serviceWorker' in navigator && window.isSecureContext && location.protocol !== 'file:') {
-  navigator.serviceWorker.register('./sw.js').catch(() => {
-    console.warn('Nie udało się przygotować trybu offline.');
+  ui.offline = 'pending';
+  navigator.serviceWorker.register('./sw.js').then(registration => {
+    function updateStatus() {
+      ui.updateWaiting = Boolean(registration.waiting && registration.active);
+      ui.offline = registration.active?.state === 'activated' ? 'ready' :
+        registration.installing || registration.waiting || registration.active ? 'pending' : 'error';
+      refreshInstallation();
+    }
+    function watchInstall() {
+      registration.installing?.addEventListener('statechange',updateStatus);
+      updateStatus();
+    }
+    registration.addEventListener('updatefound',watchInstall);
+    navigator.serviceWorker.addEventListener('controllerchange',updateStatus);
+    registration.active?.addEventListener('statechange',updateStatus);
+    watchInstall();
+  }).catch(() => {
+    ui.offline = 'error';
+    refreshInstallation();
   });
 }
 
