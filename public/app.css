@@ -587,3 +587,17 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
   .rest-panel h2 { font-size:26px; }
   dialog .expanded-clock { display:grid; place-items:center; width:min(72vw,36dvh); aspect-ratio:1; border-radius:50%; border:6px solid var(--accent); margin:4dvh auto 2dvh; font-size:min(17vw,9dvh); font-weight:700; letter-spacing:-.06em; background:var(--panel); }
 }
+
+@media (max-width:700px) {
+  .mast:has(+ main:is([data-page="editor"],[data-page="search"],[data-page="summary"])) { display:none; }
+  .top-space { width:40px; }
+  .search-row > .row { flex:1; }
+  .search-row [data-action="start"] { color:var(--accent); background:#293824; border-radius:50%; }
+  .plan-item { padding:10px; }
+  .plan-item .spread { gap:6px; flex-wrap:nowrap; }
+  .plan-item .row-text { flex:1; font-size:12px; }
+  .plan-item .icon { width:32px; }
+  .plan-fields { grid-template-columns:repeat(4,minmax(0,1fr)); gap:6px; }
+  .plan-fields label { font-size:11px; }
+  .plan-fields input { padding-inline:5px; }
+}

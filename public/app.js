@@ -127,6 +127,7 @@ function confirm(title, message, label, callback, danger = true) {
 }
 
 function navigate(page) {
+  if (page === 'settings') ui.preferences = false;
   if (ui.historyDraft && page !== 'history-edit') {
     leaveHistoryEditor(page);
     return;
@@ -569,6 +570,13 @@ const actions = {
     '<label>Treningi w tygodniu<input name="count" type="number" min="1" max="99" required value="' +
     (state.settings.weeklyGoal ?? 3) + '"></label><button class="btn primary">Zapisz cel</button></form>'),
   go: navigate,
+  preferences: () => { ui.preferences = true; render(); window.scrollTo(0,0); },
+  profile: () => navigate('settings'),
+  'plan-options': id => modal(state.plans.find(plan => plan.id === id).name,
+    '<div class="flow after">' + button('Edytuj szablon','plan-choice',['edit-plan',id],'secondary','settings') +
+    button('Kopiuj szablon','plan-choice',['copy-plan',id],'secondary','copy') +
+    button('Usuń szablon','plan-choice',['delete-plan',id],'danger','trash') + '</div>'),
+  'plan-choice': (command,id) => { dialog.close(); actions[command](id); },
   'open-schedule': openSchedule,
   'schedule-day': day => { ui.scheduleDay = day; render(); },
   'move-week': direction => { ui.weekOffset += direction; render(); },
@@ -1034,7 +1042,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
 
 phone?.addEventListener('change',event => {
   ui.mobile = event.matches;
-  if (['home','workout','exercise','plans'].includes(ui.page)) render();
+  if (['home','workout','exercise','plans','settings','editor','search'].includes(ui.page)) render();
 });
 render();
 setInterval(tick,250);

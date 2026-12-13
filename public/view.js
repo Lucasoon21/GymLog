@@ -48,6 +48,8 @@ export function layout(state, ui, body) {
       (ui.mobile ? labels[id] ?? label : label) + '</span></button>').join('') +
     '</nav><div class="mast-tools">' + (ui.mobile && ui.page === 'home' ?
       '<button class="icon avatar" aria-label="Profil" ' + action('go','settings') + '>' + (esc(initials) || ic('user')) + '</button>' :
+      ui.mobile && ui.page === 'plans' ? iconButton('Nowy szablon','plus','edit-plan',[null]) :
+      ui.mobile && ui.page === 'settings' ? iconButton('Ustawienia','settings','preferences') :
       iconButton('Biblioteka ćwiczeń','search','browse')) +
     '</div></div></header><main id="main" data-page="' + ui.page + '" tabindex="-1">' + body + '</main>' +
     (state.active && (state.active.pausedAt === undefined || ui.page !== 'workout') ?
@@ -125,7 +127,25 @@ function home(state,ui) {
       empty('history','Tu pojawią się treningi','Zapisz pierwszą sesję, aby zacząć śledzić postępy.')) + '</section></div>';
 }
 
-function plans(state) {
+const phoneTitle = (label,title,copy = '') => '<p class="eyebrow">' + esc(label) + '</p>' + heading(title,copy);
+const phoneBack = (title,command = 'back',extra = '') => '<header class="spread phone-top">' +
+  iconButton('Wróć','back',command) + '<strong>' + esc(title) + '</strong>' + (extra || '<span class="top-space"></span>') + '</header>';
+const shortcut = (icon,title,command,copy = '') => '<button type="button" class="row" ' + action(command) + '>' +
+  square(icon) + '<span class="grow"><strong>' + esc(title) + '</strong>' +
+  (copy ? '<small>' + esc(copy) + '</small>' : '') + '</span>' + ic('arrow') + '</button>';
+
+function plans(state,ui) {
+  if (ui.mobile) return phoneTitle('Szablony','Twoje treningi','Twórz szablony i wykorzystuj je podczas treningu.') +
+    section('Zapisane szablony') + (state.plans.length ? '<div class="card rows">' +
+      state.plans.map(plan => '<div class="search-row"><button type="button" class="row" ' +
+        action('edit-plan',plan.id) + '>' + square('plan') + '<span class="grow"><strong>' + esc(plan.name) +
+        '</strong><small>' + exerciseCount(plan.items.length) + ' · ' + seriesCount(countSets(plan)) + '</small></span></button>' +
+        (plan.items.length ? iconButton('Rozpocznij ' + plan.name,'play','start',[plan.id]) : '') +
+        iconButton('Opcje ' + plan.name,'dots','plan-options',[plan.id]) + '</div>').join('') + '</div>' :
+      empty('plan','Brak szablonów','',button('Nowy szablon','edit-plan',[null],'secondary','plus'))) +
+    '<div class="after">' + button('Pusty trening','start',[null],'primary full','plus') + '</div>' +
+    '<div class="card rows after">' + shortcut('plan','Harmonogram','open-schedule') +
+    shortcut('search','Biblioteka ćwiczeń','browse') + '</div>';
   return heading('Plany treningowe','Wybierz szablon lub ułóż własny.', '<div class="actions">' +
     button('Harmonogram','open-schedule',[],'secondary','plan') +
     button('Nowy plan','edit-plan',[null],'primary','plus') + '</div>') +
@@ -193,16 +213,16 @@ function scheduleView(state, ui) {
 function editor(ui, find) {
   const plan = ui.draft;
   if (!plan) return '';
-  return heading(ui.editing ? 'Edytuj plan' : 'Nowy plan','',button('Anuluj','close-editor',[],'secondary','back')) +
+  return (ui.mobile ? phoneBack('Edytor szablonu','close-editor') + phoneTitle('Szablony',ui.editing ? 'Edytuj szablon' : 'Nowy szablon') : heading(ui.editing ? 'Edytuj plan' : 'Nowy plan','',button('Anuluj','close-editor',[],'secondary','back'))) +
     '<form id="plan-form" class="flow"><div class="card form-grid"><label>Nazwa planu<input required maxlength="120" ' +
     'name="plan-name" value="' + esc(plan.name) + '" placeholder="np. Trening całego ciała"></label>' +
     '<label>Przerwa (s)<input name="plan-rest" required type="number" min="0" max="600" value="' + esc(plan.rest) + '"></label></div>' +
-    section('Ćwiczenia',button('Dodaj ćwiczenie','search',['plan'],'secondary','plus')) +
+    section('Ćwiczenia',button(ui.mobile ? 'Dodaj' : 'Dodaj ćwiczenie','search',['plan'],'secondary','plus')) +
     (plan.items.length ? '<div class="flow">' + plan.items.map((row,index) => {
       const exercise = find(row.id);
       const key = esc(row.key);
       const label = esc(exercise.name);
-      return '<article class="card plan-item"><div class="spread wrap"><div class="row-text"><strong>' +
+      return '<article class="card plan-item"><div class="spread wrap">' + (ui.mobile ? thumbnail(row.id) : '') + '<div class="row-text"><strong>' +
         label + '</strong><small>' + esc(exercise.group) + '</small></div><div class="row-controls">' +
         iconButton('Przesuń w górę','up','move-plan',[index,-1],index === 0) +
         iconButton('Przesuń w dół','down','move-plan',[index,1],index === plan.items.length - 1) +
@@ -237,7 +257,7 @@ export function searchResults(state, ui, catalog) {
   if (ui.filter === 'recent') items.sort((a,b) => recent.get(a.id) - recent.get(b.id));
   if (!items.length) return empty('search','Brak wyników','Zmień zapytanie lub wyczyść filtry.',button('Wyczyść filtry','reset-search'));
   return '<div class="card rows">' + items.map(item => '<div class="search-row"><button type="button" class="row" ' +
-    action('exercise',item.id,'technique') + '>' + square('logo') + '<span class="grow"><strong>' + esc(item.name) +
+    action('exercise',item.id,'technique') + '>' + (ui.mobile ? thumbnail(item.id) : square('logo')) + '<span class="grow"><strong>' + esc(item.name) +
     '</strong><small>' + esc(item.group + ' · ' + item.equipment) + '</small></span>' + ic('arrow') +
     '</button>' + '<div class="row-controls">' + '<button type="button" class="icon favorite" aria-pressed="' +
     state.favorites.includes(item.id) + '" aria-label="Ulubione: ' + esc(item.name) + '" ' + action('favorite',item.id) + '>' +
@@ -251,7 +271,7 @@ function search(state, ui, catalog) {
   if (!ui.searchTarget && (ui.filter === 'archived' || state.custom.some(item => item.archived))) {
     filters.push(['archived','Archiwum']);
   }
-  return heading(ui.searchTarget ? 'Dodaj ćwiczenie' : 'Biblioteka ćwiczeń','',button('Wróć','back',[],'secondary','back')) +
+  return (ui.mobile ? phoneBack(ui.searchTarget ? 'Dodaj ćwiczenie' : 'Biblioteka ćwiczeń') : heading(ui.searchTarget ? 'Dodaj ćwiczenie' : 'Biblioteka ćwiczeń','',button('Wróć','back',[],'secondary','back'))) +
     '<div class="toolbar"><label class="search-field">' + ic('search') +
     '<input id="query" type="search" aria-label="Szukaj ćwiczeń" placeholder="Szukaj ćwiczenia, partii lub sprzętu" value="' +
     esc(ui.query) + '"></label><label class="sr-only" for="group">Partia mięśniowa</label><select id="group">' +
@@ -296,11 +316,14 @@ function setTable(state, row, name) {
     }).join('') + '</div>';
 }
 
-function mobileExercise(state,ui,row,exercise,open,index) {
-  const info = Object.hasOwn(technique,row.id) ? technique[row.id] : null;
-  const thumb = info ? '<span aria-hidden="true" class="square thumb">' +
+function thumbnail(id) {
+  const info = Object.hasOwn(technique,id) ? technique[id] : null;
+  return info ? '<span aria-hidden="true" class="square thumb">' +
     muscleMap(info,info.zones.every(zone => backZones.has(zone))) + '</span>' : square('logo');
-  const label = thumb + '<span class="grow"><strong>' + esc(exercise.name) + '</strong><small>' +
+}
+
+function mobileExercise(state,ui,row,exercise,open,index) {
+  const label = thumbnail(row.id) + '<span class="grow"><strong>' + esc(exercise.name) + '</strong><small>' +
     esc(exercise.group + ' · ' + exercise.equipment) + '</small></span>';
   const count = row.sets.length;
   if (ui.reordering) {
@@ -625,7 +648,12 @@ function exerciseDetails(state, ui, find) {
 
 function settings(state, ui) {
   const prefs = state.settings;
-  return heading('Profil i ustawienia','') +
+  if (ui.mobile && !ui.preferences) return phoneTitle('Konto','Profil',prefs.name || 'Twoje ustawienia i cele treningowe.') +
+    section('Preferencje') + '<div class="card rows">' +
+    shortcut('logo','Biblioteka ćwiczeń','browse') +
+    shortcut('chart','Cel tygodniowy','weekly-goal','Treningi w tygodniu · ' + (prefs.weeklyGoal ?? 3)) +
+    shortcut('settings','Ustawienia','preferences','Profil, minutnik, kopie i synchronizacja') + '</div>';
+  return (ui.mobile ? phoneBack('Ustawienia','profile') : heading('Profil i ustawienia','')) +
     '<div class="split"><section class="card note"><h2>Preferencje</h2><form id="settings-form" class="flow after">' +
     '<label>Imię lub pseudonim<input name="name" maxlength="120" value="' + esc(prefs.name) + '" autocomplete="given-name"></label>' +
     '<label>Domyślna przerwa dla nowych sesji (s)<input name="rest" required type="number" min="0" max="600" value="' +
@@ -649,7 +677,7 @@ function settings(state, ui) {
 export function renderPage(state, ui, catalog) {
   const find = id => catalog.find(exercise => exercise.id === id);
   const pages = {
-    home: () => home(state,ui), plans: () => plans(state), editor: () => editor(ui,find),
+    home: () => home(state,ui), plans: () => plans(state,ui), editor: () => editor(ui,find),
     schedule: () => scheduleView(state,ui),
     workout: () => workout(state,ui,find), search: () => search(state,ui,catalog),
     history: () => history(state,ui,catalog), summary: () => summary(state,ui,find,catalog),

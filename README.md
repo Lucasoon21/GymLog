@@ -41,6 +41,8 @@ Otwórz własne ćwiczenie w bibliotece, aby zmienić jego nazwę, partię mię�
 
 ## Harmonogram i cele planu
 
+Na telefonie otwórz **Treningi**. Plus u góry tworzy szablon, nazwa otwiera edytor, a przycisk ▶ rozpoczyna trening. Pod **•••** znajdziesz kopiowanie i usuwanie. Kopie danych i synchronizacja są w **Profil → Ustawienia**.
+
 W zakładce **Plany → Harmonogram** kliknij dzień tygodnia i przypisz do niego plan. Ustawienie powtarza się co tydzień. Kalendarz pokazuje zapisane treningi, a licznik zalicza dzień, gdy w danym dniu zapisana została sesja z przypisanego planu. W dniu z przypisanym planem ekran startowy wyświetli go jako pierwszy.
 
 W sekcji **Przypomnienia** wybierz godzinę i pobierz plik .ics. Zaimportuj go do kalendarza na telefonie lub komputerze i sprawdź, czy kalendarz włączył alert przy rozpoczęciu wydarzenia. Każdy zaplanowany dzień ma cykl tygodniowy o wybranej godzinie lokalnej. Kalendarz może wyświetlać powiadomienia przy zamkniętym GymLog. Po zmianie planu lub godziny zastąp zaimportowane wydarzenia nowym eksportem.
