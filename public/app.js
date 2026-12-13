@@ -539,7 +539,10 @@ function settingsDialog() {
   modal('Ustawienia treningu','<form id="workout-form" class="flow after"><label>Przerwa (s)' +
     '<input name="rest" required type="number" min="0" max="' + MAX_REST + '" value="' +
     state.active.rest + '"></label><label>Nazwa sesji<input name="name" required maxlength="120" value="' +
-    esc(state.active.name) + '"></label><button class="btn primary" type="submit">Zapisz zmiany</button></form>');
+    esc(state.active.name) + '"></label>' +
+    (ui.mobile && state.active.exercises.length ? '<label class="check-label"><input type="checkbox" name="focus"' +
+      (ui.focusKey ? ' checked' : '') + '> Tryb skupienia</label>' : '') +
+    '<button class="btn primary" type="submit">Zapisz zmiany</button></form>');
 }
 
 function exerciseRestDialog(key) {
@@ -999,7 +1002,12 @@ document.addEventListener('submit',event => {
     if (commit(data => {
       data.active.rest = Number(get('rest'));
       data.active.name = get('name');
-    })) { dialog.close(); render(); }
+    })) {
+      dialog.close();
+      if (form.elements.focus && form.elements.focus.checked !== Boolean(ui.focusKey)) {
+        actions.focus(ui.focusKey ? null : (findRow(ui.openExercise) ?? state.active.exercises[0]).key);
+      } else render();
+    }
   } else if (form.id === 'goal-form') {
     const goal = { id:form.dataset.id,kg:Number(get('kg')) };
     if (commit(data => { data.goals = [...data.goals.filter(item => item.id !== goal.id),goal]; })) {

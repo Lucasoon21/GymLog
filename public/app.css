@@ -627,3 +627,9 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
   .session-overview .row small { line-height:1.55; }
   .session-overview p.after { color:var(--muted); font-size:13px; }
 }
+
+@media (max-width:700px) {
+  .focus-nav { margin:14px 0 8px; gap:6px; font-size:13px; }
+  .focus-nav .quiet { padding-inline:4px; }
+  main:has(.focus-nav) .phone-top [data-action="focus"] { color:var(--accent); border-color:var(--accent); }
+}

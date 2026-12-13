@@ -362,6 +362,7 @@ function workout(state, ui, find) {
   const cards = focus ? [active.exercises[focusIndex]] : active.exercises;
   const paused = active.pausedAt !== undefined;
   const open = cards.find(row => row.key === ui.openExercise) ?? cards[0];
+  const focused = ui.mobile && focus;
   const mobileHeader = '<header class="spread phone-top">' + iconButton('Zapisz i wyjdź','back','go',['home']) +
     '<div class="actions">' + (open ? iconButton(focus ? 'Wyjdź z trybu skupienia' : 'Tryb skupienia','focus','focus',[focus ? null : open.key]) : '') +
     iconButton('Ustawienia treningu','settings','workout-settings') + button('Zakończ','finish',[],'primary') + '</div></header>' +
@@ -374,12 +375,17 @@ function workout(state, ui, find) {
     button('Ustawienia','workout-settings',[],'secondary','settings') + button('Zakończ','finish',[],'primary','check') + '</div>')) +
     metrics(metric('Czas', '<span class="mono" data-workout-clock>' + timer(duration(active)) + '</span>'),
       metric('Serie',stats.count + ' / ' + stats.target),metric('Objętość',fmt(stats.volume),' kg')) +
-    (focus ? '<div class="spread after">' + button('Wszystkie ćwiczenia','focus',[null],'secondary','back') +
+    (focus && !ui.mobile ? '<div class="spread after">' + button('Wszystkie ćwiczenia','focus',[null],'secondary','back') +
       '<div class="actions">' + iconButton('Poprzednie ćwiczenie','up','focus',[active.exercises[focusIndex-1]?.key ?? null],focusIndex === 0) +
       iconButton('Następne ćwiczenie','down','focus',[active.exercises[focusIndex+1]?.key ?? null],focusIndex === active.exercises.length-1) + '</div></div>' : '') +
+    (focused ? '<header class="spread focus-nav">' +
+      iconButton('Poprzednie ćwiczenie','back','focus',[active.exercises[focusIndex-1]?.key],focusIndex === 0) +
+      '<strong>Ćwiczenie ' + (focusIndex+1) + ' z ' + active.exercises.length + '</strong>' +
+      (focusIndex+1 < active.exercises.length ? button('Następne','focus',[active.exercises[focusIndex+1].key],'quiet','arrow') :
+        button('Wszystkie','focus',[null],'quiet','plan')) + '</header>' :
     section('Ćwiczenia',ui.mobile ? (!focus && cards.length > 1 ?
       button(ui.reordering ? 'Gotowe' : 'Zmień kolejność','reorder-mode',[],'quiet') : '') :
-      button('Dodaj','search',['workout'],'secondary','plus')) +
+      button('Dodaj','search',['workout'],'secondary','plus'))) +
     (cards.length ? '<div class="flow">' + cards.map(row => {
       const exercise = find(row.id);
       const index = active.exercises.indexOf(row);
@@ -398,10 +404,10 @@ function workout(state, ui, find) {
         button('Progres ćwiczenia','exercise',[row.id,'trend'],'quiet','chart') + '</div></article>';
     }).join('') + '</div>' : empty('logo','Trening jest pusty','Wybierz pierwsze ćwiczenie z biblioteki.',
     button('Dodaj ćwiczenie','search',['workout'],'primary','plus'))) +
-    (ui.mobile && cards.length ? button('Dodaj ćwiczenie','search',['workout'],'secondary full after','plus') : '') +
+    (focused ? '' : (ui.mobile && cards.length ? button('Dodaj ćwiczenie','search',['workout'],'secondary full after','plus') : '') +
     '<section class="after card form-grid"><label>Notatka z treningu<textarea id="workout-notes" maxlength="1000" rows="3" placeholder="np. Zwiększyć ciężar w kolejnej sesji">' +
     esc(active.notes) + '</textarea></label></section><div class="actions after">' +
-    button('Zapisz i wyjdź','go',['home'],'secondary','back') + button('Porzuć trening','discard',[],'danger','trash') + '</div>';
+    button('Zapisz i wyjdź','go',['home'],'secondary','back') + button('Porzuć trening','discard',[],'danger','trash') + '</div>');
 }
 
 const historyPeriods = [[0,'Cała historia'],[7,'Ostatnie 7 dni'],[30,'Ostatnie 30 dni'],[90,'Ostatnie 90 dni']];

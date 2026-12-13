@@ -36,6 +36,8 @@ Na telefonie **Dzisiaj** pokazuje następny trening, tydzień i ostatni zapis. W
 
 Podczas treningu na telefonie dotknij ćwiczenia, aby rozwinąć jego serie. Przycisk informacyjny otwiera technikę i historię serii, a menu z trzema kropkami pozwala ustawić przerwę lub usunąć ćwiczenie. Dotknij **Na żywo**, aby wstrzymać licznik.
 
+Na telefonie otwórz ćwiczenie i dotknij ikony skupienia obok ustawień. Tryb skupienia pokazuje jedno ćwiczenie, jego pozycję w treningu i przycisk **Następne**. Ponowne dotknięcie ikony przywraca listę z rozwiniętym bieżącym ćwiczeniem.
+
 1. Kliknij **Plany → Nowy plan** albo wybierz jeden z dwóch gotowych planów.
 2. Dodaj ćwiczenia i ustaw liczbę serii oraz długość przerwy.
 3. Kliknij **Rozpocznij**, wpisz ciężar i powtórzenia, a następnie zaznacz wykonaną serię przyciskiem z haczykiem. W przypadku ćwiczeń z własnym ciężarem w polu kg możesz wpisać 0.

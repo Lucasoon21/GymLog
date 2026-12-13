@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { finishPreview, searchResults } from '../public/view.js';
+import { finishPreview, renderPage, searchResults } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
@@ -153,4 +153,16 @@ test('mobile finish preview excludes unchecked sets and offers save only with co
   assert.match(preview,/Zapisz trening/);
   session.exercises[0].sets[0].done = false;
   assert.doesNotMatch(finishPreview(session,find),/Zapisz trening/);
+});
+
+test('mobile focus shows one exercise and keeps session totals', () => {
+  const { state,session } = recordedWorkout();
+  state.active = session;
+  const ui = { mobile:true,page:'workout',focusKey:session.exercises[1].key };
+  const page = renderPage(state,ui,builtIn);
+  assert.match(page,/Ćwiczenie 2 z 5/);
+  assert.match(page,/1 \/ 15/);
+  assert.match(page,/Następne/);
+  assert.doesNotMatch(page,/workout-notes|data-action="open-exercise"/);
+  assert.match(renderPage(state,{ ...ui,focusKey:null },builtIn),/workout-notes/);
 });
