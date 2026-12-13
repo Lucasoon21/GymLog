@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { searchResults } from '../public/view.js';
+import { finishPreview, searchResults } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
@@ -142,4 +142,15 @@ test('rolling volume includes boundary days once and skips future sets and warmu
   assert.equal(month[0].start.getTime(),date(-29));
   assert.equal(month[6].end.getTime(),date(1));
   assert.equal(month.reduce((sum,p) => sum+p.volume,0),2900);
+});
+
+test('mobile finish preview excludes unchecked sets and offers save only with completed sets', () => {
+  const { session } = recordedWorkout();
+  const find = id => builtIn.find(item => item.id === id);
+  const preview = finishPreview(session,find);
+  assert.match(preview,/72,5 kg × 8/);
+  assert.doesNotMatch(preview,/70 kg × 9/);
+  assert.match(preview,/Zapisz trening/);
+  session.exercises[0].sets[0].done = false;
+  assert.doesNotMatch(finishPreview(session,find),/Zapisz trening/);
 });

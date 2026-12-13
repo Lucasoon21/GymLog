@@ -510,9 +510,43 @@ function historyEditor(state, ui, find) {
     'Zapisz trening</button></form>';
 }
 
+function sessionOverview(session,find,preview = false) {
+  const stats = sessionStats(session);
+  const rows = session.exercises.filter(row => row.sets.some(set => set.done));
+  const time = timer(duration(session));
+  return '<div class="session-overview">' +
+    phoneTitle(preview ? 'Zakończenie treningu' : longDate.format(session.endedAt),session.name) +
+    metrics(metric('Czas',preview ? '<span class="mono" data-preview-clock>' + time + '</span>' : time),
+      metric('Serie',stats.count),metric('Objętość',fmt(stats.volume),' kg')) +
+    (stats.count < stats.target ? '<p class="after">' + (stats.count ?
+      'Do historii trafią tylko zaliczone serie. Pominięte serie: ' + (stats.target-stats.count) :
+      'Zalicz przynajmniej jedną serię, aby zapisać trening.') + '</p>' : '') +
+    (rows.length ? section('Zaliczone ćwiczenia') + '<div class="card rows">' +
+      rows.map(row => '<button type="button" class="row" ' +
+        (preview ? action('close-dialog') : action('exercise',row.id,'trend')) + '>' +
+        thumbnail(row.id) + '<span class="grow"><strong>' + esc(find(row.id).name) + '</strong><small>' +
+        row.sets.filter(set => set.done).map(set => (set.warmup ? 'Rozgrzewka ' : '') +
+          fmt(set.kg) + ' kg × ' + set.reps).join(' · ') + '</small></span>' + ic('arrow') + '</button>').join('') +
+      '</div>' : '') +
+    (session.notes ? '<div class="card note after"><h2>Notatka</h2><p>' + esc(session.notes) + '</p></div>' : '') + '</div>';
+}
+
+export function finishPreview(session,find) {
+  return sessionOverview(session,find,true) + '<div class="flow after">' +
+    (session.exercises.some(row => row.sets.some(set => set.done)) ?
+      button('Zapisz trening','confirm',[],'primary full','check') : '') +
+    button('Wróć do treningu','close-dialog',[],'secondary full','back') + '</div>';
+}
+
 function summary(state, ui, find, catalog) {
   const session = state.history.find(item => item.id === ui.selectedSession);
   if (!session) return history(state,ui,catalog);
+  if (ui.mobile) return phoneBack('Podsumowanie','summary-back',
+    iconButton('Usuń trening','trash','delete-history',[session.id])) +
+    sessionOverview(session,find) + '<div class="flow after">' +
+    button('Powtórz trening','repeat',[session.id],'primary full','play') +
+    button('Zapisz jako plan','save-template',[session.id],'secondary full','copy') +
+    button('Edytuj trening','edit-history',[session.id],'secondary full','settings') + '</div>';
   const stats = sessionStats(session);
   return heading(session.name,longDate.format(session.endedAt),button(ui.stack.at(-1)?.page === 'schedule' ? 'Harmonogram' : 'Historia','summary-back',[],'secondary','back')) +
     metrics(metric('Czas', timer(duration(session))),metric('Serie', stats.count),metric('Objętość',fmt(stats.volume),' kg')) +

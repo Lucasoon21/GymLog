@@ -582,7 +582,7 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 .rest-controls .btn { padding-inline:4px; }
 @media (max-width:700px) {
   dialog { margin:auto auto 0; width:100%; max-width:100%; background:var(--panel); border-radius:22px 22px 0 0; padding-bottom:calc(18px + env(safe-area-inset-bottom)); }
-  dialog:has([data-rest-expanded]) { height:100dvh; max-height:100dvh; background:var(--bg); border:0; border-radius:0; padding-top:calc(16px + env(safe-area-inset-top)); }
+  dialog:has([data-rest-expanded], [data-preview-clock]) { height:100dvh; max-height:100dvh; background:var(--bg); border:0; border-radius:0; padding-top:calc(16px + env(safe-area-inset-top)); }
   .rest-panel { max-width:400px; margin:6dvh auto 0; }
   .rest-panel h2 { font-size:26px; }
   dialog .expanded-clock { display:grid; place-items:center; width:min(72vw,36dvh); aspect-ratio:1; border-radius:50%; border:6px solid var(--accent); margin:4dvh auto 2dvh; font-size:min(17vw,9dvh); font-weight:700; letter-spacing:-.06em; background:var(--panel); }
@@ -616,4 +616,14 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
   .filter-panel summary { font-size:13px; color:var(--accent); cursor:pointer; padding:8px 0; }
   .result-header { font-size:11px; }
   .result-header .btn { font-size:11px; padding:6px; }
+}
+
+@media (max-width:700px) {
+  dialog .session-overview { margin-top:18px; }
+  .session-overview .metrics { gap:0; border-radius:12px; overflow:hidden; }
+  .session-overview .metric { padding:10px 8px; border-radius:0; }
+  .session-overview .metric + .metric { border-left:0; }
+  .session-overview .metric strong { font:bold 14px var(--mono); }
+  .session-overview .row small { line-height:1.55; }
+  .session-overview p.after { color:var(--muted); font-size:13px; }
 }

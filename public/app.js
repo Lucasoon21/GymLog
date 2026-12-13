@@ -4,7 +4,7 @@ import {
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
-  action, button, dock, duration, fmt, historyResults, renderPage, restSeconds, searchResults, timer
+  action, button, dock, duration, finishPreview, fmt, historyResults, renderPage, restSeconds, searchResults, timer
 } from './view.js';
 
 import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
@@ -281,6 +281,12 @@ function toggleSet(key,index) {
 }
 
 function finish() {
+  if (ui.mobile) {
+    confirmed = saveWorkout;
+    modal('Podsumowanie',finishPreview(state.active,findExercise));
+    dialog.scrollTop = 0;
+    return;
+  }
   const stats = sessionStats(state.active);
   if (!stats.count) {
     notify('Zalicz przynajmniej jedną serię, aby zapisać trening.');
@@ -289,15 +295,18 @@ function finish() {
   const unfinished = stats.target - stats.count;
   confirm('Zapisać trening?', 'Zapiszesz ' + stats.count + ' serii.' +
     (unfinished ? ' Pominięte serie (' + unfinished + ') nie zostaną zapisane.' : ''),
-  'Zapisz trening',() => {
-    const session = snapshot(state.active);
-    if (session && commit(data => { data.history.unshift(session); data.active = null; })) {
-      ui.selectedSession = session.id;
-      ui.focusKey = null;
-      show('summary');
-      notify('Trening zapisany');
-    }
-  },false);
+  'Zapisz trening',saveWorkout,false);
+}
+
+function saveWorkout() {
+  const session = snapshot(state.active);
+  if (session && commit(data => { data.history.unshift(session); data.active = null; })) {
+    ui.selectedSession = session.id;
+    ui.focusKey = null;
+    ui.records = false;
+    show('summary');
+    notify('Trening zapisany');
+  }
 }
 
 function setRest(seconds, paused = false) {
@@ -330,6 +339,8 @@ function tick() {
   }
   const clock = root.querySelector('[data-workout-clock]');
   if (clock) clock.textContent = timer(duration(state.active));
+  const preview = dialog.open && dialog.querySelector('[data-preview-clock]');
+  if (preview) preview.textContent = timer(duration(state.active));
   const seconds = restSeconds(state.active);
   const rest = root.querySelector('[data-rest-clock]');
   if (rest && seconds) rest.textContent = timer(seconds);

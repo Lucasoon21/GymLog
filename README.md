@@ -51,6 +51,8 @@ W edytorze planu możesz określić dla ćwiczenia liczbę serii, cel powtórze�
 
 Pole **Przerwa (s)** przy ćwiczeniu w planie ustawia czas automatycznego minutnika po zaliczeniu jego serii. W trakcie treningu możesz zmienić ten czas przyciskiem **Ustaw przerwę** na karcie ćwiczenia. Puste pole używa przerwy planu lub sesji, a 0 wyłącza automatyczną przerwę dla tego ćwiczenia.
 
+Na telefonie **Zakończ** otwiera podsumowanie przed zapisem. Sprawdź zaliczone serie i objętość, po czym wybierz **Zapisz trening** lub wróć do edycji.
+
 ## Praca z historią
 
 Na telefonie **Historia** i **Postępy** pokazują objętość serii roboczych z 7 lub 30 dni, włącznie z dzisiejszym dniem. Dotknij słupka, aby odczytać zakres dat i liczbę kilogramów. Filtry historii dotyczą listy i eksportu CSV. Wykres zawsze obejmuje wszystkie treningi z wybranego okresu.
