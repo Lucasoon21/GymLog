@@ -639,3 +639,14 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 #set-form [role="alert"] { color:var(--danger); }
 #set-form .actions { justify-content:flex-end; }
 #set-form .icon { color:var(--danger); margin-right:auto; }
+
+@media (max-width:700px) and (prefers-reduced-motion:no-preference) {
+  .page-enter { animation:page-in 160ms ease-out; }
+  dialog[open] { animation:sheet-in 180ms ease-out; }
+  dialog[open]::backdrop { animation:fade-in 140ms ease-out; }
+  .btn, .icon, nav button { transition:background-color 120ms, color 120ms, transform 100ms; }
+  .btn:active:not(:disabled), .icon:active:not(:disabled) { transform:scale(.97); }
+}
+@keyframes page-in { from { opacity:.55; transform:translateY(5px); } }
+@keyframes sheet-in { from { opacity:.5; transform:translateY(18px); } }
+@keyframes fade-in { from { opacity:0; } }

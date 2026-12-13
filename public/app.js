@@ -77,7 +77,9 @@ function commit(update, restore = false) {
 }
 
 function render() {
+  const previous = root.querySelector('#main')?.dataset.page;
   root.innerHTML = renderPage(state,ui,catalog());
+  if (previous && previous !== ui.page) root.querySelector('#main').classList.add('page-enter');
   if (readError) {
     root.querySelector('#main').insertAdjacentHTML('afterbegin',
       '<p class="storage-warning" role="alert">Nie można odczytać danych. Kopię możesz wczytać w Profilu.</p>');
@@ -679,6 +681,7 @@ const actions = {
     ui.focusKey = key;
     ui.reordering = false;
     render();
+    root.querySelector('.expanded-exercise')?.classList.add('page-enter');
     window.scrollTo(0,0);
   },
   'edit-set': (key,index) => {

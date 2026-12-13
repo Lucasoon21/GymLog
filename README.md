@@ -30,6 +30,8 @@ Ten podgląd przez HTTP udostępnia aplikację w sieci lokalnej. Dane treningowe
 
 ## Pierwszy trening
 
+Mobilne przejścia między widokami i animacje okien respektują systemowe ustawienie ograniczenia ruchu.
+
 Dotknij czasu przerwy, aby otworzyć minutnik. **Wstrzymaj** zatrzymuje tylko przerwę, również po odświeżeniu. **Wróć do serii** zamyka ekran bez wyłączania minutnika.
 
 Na telefonie **Dzisiaj** pokazuje następny trening, tydzień i ostatni zapis. Wybierz **Zmień cel**, aby ustawić liczbę treningów na tydzień. Domyślny cel to 3. Zakładki **Treningi** i **Postępy** odpowiadają widokom **Plany** i **Progres** na komputerze.
