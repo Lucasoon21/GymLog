@@ -4,7 +4,7 @@ GymLog to dziennik siłowni. Możesz przygotować plan, prowadzić trening na ż
 
 ## Uruchomienie bez instalacji
 
-Pobierz plik [`GymLog.html`](GymLog.html) z repozytorium i otwórz go w Chrome lub Edge. Cała aplikacja mieści się w tym pliku. Zostaw plik pod tą samą nazwą i w tym samym folderze, żeby przeglądarka mogła odnaleźć lokalny zapis. Jeśli używasz już wersji z localhost, przenieś dane przez **Profil → Pobierz kopię JSON** i **Profil → Wczytaj kopię**.
+Pobierz plik [`GymLog.html`](GymLog.html) z repozytorium i otwórz go w Chrome lub Edge. Cała aplikacja mieści się w tym pliku. Zostaw plik pod tą samą nazwą i w tym samym folderze, żeby przeglądarka mogła odnaleźć lokalny zapis. Jeśli używasz już wersji z localhost, przenieś dane przez **Pobierz kopię JSON** i **Wczytaj kopię**. Znajdziesz je w **Profilu**, na telefonie w **Profil → Ustawienia**.
 
 ## Uruchomienie projektu i instalacja PWA
 
@@ -13,6 +13,20 @@ Pobierz plik [`GymLog.html`](GymLog.html) z repozytorium i otwórz go w Chrome l
 3. Otwórz [GymLog](http://127.0.0.1:4173/).
 
 Alternatywnie wystarczy uruchomić `node server.mjs`. Port możesz zmienić zmienną środowiskową `GYMLOG_PORT`. Adres localhost działa na komputerze, na którym działa serwer. W przypadku aktualizacji starszej PWA zamknij wszystkie jej karty, uruchom ponownie aplikację i odśwież stronę, aby przeglądarka mogła uruchomić nową wersję pamięci offline.
+
+### Podgląd na telefonie przez Wi-Fi
+
+Podłącz telefon i komputer do tej samej zaufanej sieci Wi-Fi. W PowerShell w folderze projektu sprawdź adres IPv4 karty Wi-Fi poleceniem `ipconfig`. Wstaw swój adres w miejsce przykładowego i uruchom serwer w nowym oknie PowerShell.
+
+```powershell
+$env:GYMLOG_HOST = '192.168.1.223'
+$env:GYMLOG_SYNC_KEY = ''
+npm.cmd start
+```
+
+Na telefonie otwórz `http://192.168.1.223:4173/`, używając tego samego adresu IPv4. Pozostaw okno terminala otwarte do końca testów. Skrót Ctrl+C zatrzyma serwer. Polecenie `npm.cmd` działa również wtedy, gdy PowerShell blokuje skrypt `npm.ps1`.
+
+Ten podgląd przez HTTP udostępnia aplikację w sieci lokalnej. Dane treningowe pozostają w przeglądarce telefonu. Do testów instalacji PWA, trybu offline i synchronizacji na telefonie użyj HTTPS.
 
 ## Pierwszy trening
 
@@ -76,7 +90,7 @@ Service worker przygotowuje aplikację do trybu offline po pierwszym poprawnym o
 
 1. Uruchom jeden wspólny serwer GymLog przez `npm start` z ustawioną zmienną `GYMLOG_SYNC_KEY`. Wygeneruj losowy klucz poleceniem `node -e "console.log(require('node:crypto').randomBytes(32).toString('hex'))"` i zachowaj go prywatnie.
 2. Udostępnij serwer pod wspólnym adresem HTTPS, korzystając z odwrotnego proxy kierującego cały ruch GymLog do serwera Node. Proxy powinno przesyłać nagłówki `Authorization` i `If-Match`. Na tym samym komputerze możesz też użyć localhost. Synchronizacja wymaga uruchomionego serwera Node.
-3. Na urządzeniu z dotychczasową historią otwórz **Profil**, wpisz klucz i kliknij **Synchronizuj**. Jeśli historia jest zapisana pod innym adresem lub w samodzielnym HTML, najpierw przenieś ją przez kopię JSON. Na drugim urządzeniu otwórz ten sam adres i ponownie użyj przycisku **Synchronizuj**.
+3. Na urządzeniu z dotychczasową historią otwórz **Profil** (na telefonie **Profil → Ustawienia**), wpisz klucz i kliknij **Synchronizuj**. Jeśli historia jest zapisana pod innym adresem lub w samodzielnym HTML, najpierw przenieś ją przez kopię JSON. Na drugim urządzeniu otwórz ten sam adres i ponownie użyj przycisku **Synchronizuj**.
 4. Po treningu użyj **Synchronizuj**, aby wysłać zmiany, a przed kontynuowaniem na drugim urządzeniu użyj tego przycisku, aby pobrać najnowszą kopię. Jeśli obie kopie zmieniły się niezależnie, GymLog poprosi o wybór, którą zachować. Przed wyborem możesz pobrać lokalną kopię JSON.
 
 Serwer przechowuje jedną wspólną kopię o rozmiarze do 10 MB. Domyślna ścieżka `.gymlog-sync.json` jest wykluczona z Gita. Za pomocą `GYMLOG_SYNC_FILE` możesz wskazać plik w trwałym katalogu poza repozytorium. Używaj jednego procesu Node na plik i twórz kopie zapasowe. Każda osoba z kluczem ma dostęp do wspólnej historii i może ją zastąpić.
