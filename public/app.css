@@ -655,3 +655,6 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
 .offline-state svg { width:20px; height:20px; flex:none; color:var(--accent); }
 
 main[data-page="choose"] .row > svg:last-child { color:var(--accent); width:20px; height:20px; }
+
+#rest-alerts { border-top:1px solid var(--line); padding-top:16px; }
+#rest-alerts .btn { white-space:normal; }

@@ -4,7 +4,7 @@ import {
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
-  action, button, dock, duration, finishPreview, fmt, historyResults, installationPanel, renderPage, restSeconds, searchResults, setEditor, timer
+  action, button, dock, duration, finishPreview, fmt, historyResults, installationPanel, renderPage, restAlertPanel, restSeconds, searchResults, setEditor, timer
 } from './view.js';
 
 import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
@@ -36,6 +36,53 @@ const ui = {
   offline: location.protocol === 'file:' ? 'file' : 'unavailable',
   syncAvailable: window.isSecureContext && location.protocol !== 'file:'
 };
+const alertKey = 'gymlog.restAlerts';
+function refreshAlerts() {
+  ui.restPermission = ui.syncAvailable && 'Notification' in window &&
+    typeof Notification.requestPermission === 'function' &&
+    typeof window.ServiceWorkerRegistration?.prototype.showNotification === 'function' ?
+    Notification.permission : null;
+  try {
+    ui.restAlerts = ui.restPermission === 'granted' && localStorage.getItem(alertKey) === 'on';
+  } catch {
+    ui.restAlerts = false;
+  }
+  const panel = root.querySelector('#rest-alerts');
+  if (panel) panel.innerHTML = restAlertPanel(ui);
+}
+
+async function changeAlerts(enable) {
+  try {
+    if (enable && Notification.permission !== 'granted' && await Notification.requestPermission() !== 'granted') {
+      notify('Powiadomienia pozostają wyłączone.');
+      return;
+    }
+    if (enable) localStorage.setItem(alertKey,'on');
+    else localStorage.removeItem(alertKey);
+  } catch {
+    notify('Nie udało się zmienić ustawienia powiadomień.');
+  } finally {
+    refreshAlerts();
+  }
+}
+
+async function alertRestEnd(deadline) {
+  if (!ui.restAlerts || !document.hidden) return;
+  try {
+    const registration = await navigator.serviceWorker.getRegistration();
+    if (!registration?.active || !document.hidden || Date.now()-deadline > 60000 ||
+        state.active?.restUntil !== deadline || Notification.permission !== 'granted' ||
+        localStorage.getItem(alertKey) !== 'on' || localStorage.getItem(STORAGE_KEY) !== raw) return;
+    await registration.showNotification('GymLog · Koniec przerwy',{
+      body:'Czas na kolejną serię.',tag:'gymlog-rest',icon:'./icon-192.png'
+    });
+  } catch {
+    notify('Nie udało się wyświetlić powiadomienia o końcu przerwy.');
+  }
+}
+
+refreshAlerts();
+window.addEventListener('focus',refreshAlerts);
 let toastTimeout;
 let audio;
 let restSeen = restSeconds(state.active) ? state.active.restUntil : null;
@@ -355,6 +402,7 @@ function tick() {
     if (!seconds) dialog.close();
   }
   if (!seconds && restSeen) {
+    void alertRestEnd(restSeen);
     restSeen = null;
     if (audio && state.settings.sound && audio.state === 'running') {
       const oscillator = audio.createOscillator();
@@ -848,6 +896,8 @@ const actions = {
   export: exportData,
   'sync-keep': direction => { void synchronize(null,direction); },
   import: () => root.querySelector('#import-file')?.click(),
+  'enable-alerts': () => changeAlerts(true),
+  'disable-alerts': () => changeAlerts(false),
   install: async () => {
     const prompt = ui.install;
     ui.install = null;
@@ -1106,6 +1156,7 @@ window.addEventListener('beforeinstallprompt',event => {
 });
 
 window.addEventListener('storage',event => {
+  if (event.key === alertKey) refreshAlerts();
   if (event.key === STORAGE_KEY && event.newValue !== raw) {
     notify('Dane zmieniły się w innej karcie. Odśwież tę kartę przed dalszą edycją.');
   }

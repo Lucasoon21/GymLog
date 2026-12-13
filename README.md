@@ -67,6 +67,8 @@ Bieżąca sesja zapisuje się po każdej edycji. Możesz wyjść na ekran starto
 
 Kliknij numer serii, aby przełączyć jej rodzaj między **S** (seria robocza) i **R** (rozgrzewka). Historia i CSV zachowują oba rodzaje. Rekordy, wykresy i łączna objętość uwzględniają serie robocze, podobnie jak zapis treningu jako planu.
 
+W **Profil → Ustawienia** możesz włączyć powiadomienia o końcu przerwy na tym urządzeniu. Wymagają zgody, aktywnego service workera i obsługującej je przeglądarki przez HTTPS lub localhost. Gdy karta jest widoczna, GymLog pokazuje komunikat w aplikacji. Gdy jest w tle, próbuje wysłać powiadomienie systemowe. Zamknięcie aplikacji albo uśpienie karty może uniemożliwić alert. Powiadomienia starsze niż minutę są pomijane.
+
 Jeśli w Profilu włączysz automatyczny minutnik, odliczanie rozpocznie się po zaliczeniu serii. Cofnięcie zaliczenia pozostawia bieżące odliczanie i nie ponawia alertu o zakończonej przerwie.
 
 **Wstrzymaj trening** zatrzymuje licznik sesji i kończy rozpoczętą przerwę. Pauza zostaje zapisana także po zamknięciu karty. Użyj **Wznów trening**, aby dalej liczyć czas. Zapisany czas treningu pomija wszystkie pauzy.

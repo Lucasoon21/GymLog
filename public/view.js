@@ -755,6 +755,16 @@ export function installationPanel(ui) {
       ui.syncAvailable ? '<p>W menu przeglądarki wybierz instalację lub dodanie do ekranu głównego, jeśli opcja jest dostępna.</p>' : '');
 }
 
+export function restAlertPanel(ui) {
+  const hint = !ui.restPermission ? 'Otwórz GymLog przez HTTPS w przeglądarce obsługującej powiadomienia.' :
+    ui.restPermission === 'denied' ? 'Powiadomienia są zablokowane w ustawieniach przeglądarki.' :
+    'Gdy GymLog działa w tle, przeglądarka może opóźnić alert. Po zamknięciu aplikacji alert nie zadziała.';
+  return '<h2>Powiadomienia o końcu przerwy</h2><p>' + hint + '</p>' +
+    (ui.restAlerts ? button('Wyłącz powiadomienia','disable-alerts',[],'secondary after','bell') :
+      ui.restPermission && ui.restPermission !== 'denied' ?
+        button('Włącz powiadomienia','enable-alerts',[],'secondary after','bell') : '');
+}
+
 function settings(state, ui) {
   const prefs = state.settings;
   if (ui.mobile && !ui.preferences) return phoneTitle('Konto','Profil',prefs.name || 'Twoje ustawienia i cele treningowe.') +
@@ -769,7 +779,8 @@ function settings(state, ui) {
     prefs.rest + '"></label><label class="check-label"><input name="autoRest" type="checkbox"' +
     (prefs.autoRest ? ' checked' : '') + '> Włączaj minutnik po zaliczeniu serii</label>' +
     '<label class="check-label"><input name="sound" type="checkbox"' + (prefs.sound ? ' checked' : '') +
-    '> Dźwięk po zakończeniu przerwy</label><button class="btn primary" type="submit">Zapisz ustawienia</button></form></section>' +
+    '> Dźwięk po zakończeniu przerwy</label><button class="btn primary" type="submit">Zapisz ustawienia</button></form>' +
+    '<div id="rest-alerts" class="after" aria-live="polite">' + restAlertPanel(ui) + '</div></section>' +
     '<section class="card note"><h2>Dane treningowe</h2><p>Treningi są zapisane lokalnie na tym urządzeniu.</p>' +
     '<div class="actions after">' + button('Pobierz kopię JSON','export',[],'secondary') +
     button('Wczytaj kopię','import',[],'secondary') + '</div><input id="import-file" type="file" accept=".json,application/json" hidden>' +

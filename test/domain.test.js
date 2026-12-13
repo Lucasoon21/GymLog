@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { finishPreview, installationPanel, renderPage, searchResults, setEditor } from '../public/view.js';
+import { finishPreview, installationPanel, renderPage, restAlertPanel, searchResults, setEditor } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
@@ -199,4 +199,11 @@ test('mobile training picker starts a template or blank session and supports emp
   state.plans = [];
   assert.match(picker(),/Pusty trening/);
   assert.match(renderPage(state,{ ...ui,page:'home' },builtIn),/choose-training/);
+});
+
+test('timer alerts require explicit opt-in and explain blocked permission', () => {
+  assert.doesNotMatch(restAlertPanel({}),/enable-alerts/);
+  assert.match(restAlertPanel({restPermission:'denied'}),/zablokowane/);
+  assert.match(restAlertPanel({restPermission:'granted',restAlerts:false}),/enable-alerts/);
+  assert.match(restAlertPanel({restPermission:'granted',restAlerts:true}),/disable-alerts/);
 });

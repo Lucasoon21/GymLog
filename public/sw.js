@@ -1,4 +1,4 @@
-const cacheName = 'gymlog-shell-0.3.0-26';
+const cacheName = 'gymlog-shell-0.3.0-27';
 const shell = ['./','./app.css','./app.js','./domain.js','./journal.js','./catalog.js','./view.js','./sync.js',
   './manifest.webmanifest','./hero.jpg','./icon-192.png','./icon-512.png'];
 
@@ -21,4 +21,13 @@ self.addEventListener('fetch', event => {
     return;
   }
   event.respondWith(caches.match(request, { cacheName }).then(response => response || fetch(request)));
+});
+
+self.addEventListener('notificationclick',event => {
+  if (event.notification.tag !== 'gymlog-rest') return;
+  event.notification.close();
+  event.waitUntil(self.clients.matchAll({ type:'window' }).then(windows => {
+    const app = windows.find(client => client.url.startsWith(self.registration.scope));
+    return app ? app.focus() : self.clients.openWindow(self.registration.scope);
+  }));
 });
