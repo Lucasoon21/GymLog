@@ -633,3 +633,9 @@ dialog .expanded-clock { color: var(--accent); font-size: clamp(2.5rem,10vw,4.2r
   .focus-nav .quiet { padding-inline:4px; }
   main:has(.focus-nav) .phone-top [data-action="focus"] { color:var(--accent); border-color:var(--accent); }
 }
+
+.set-fields { display:grid; grid-template-columns:repeat(2,minmax(0,1fr)); gap:12px; }
+.set-fields input { font:600 20px var(--mono); text-align:center; }
+#set-form [role="alert"] { color:var(--danger); }
+#set-form .actions { justify-content:flex-end; }
+#set-form .icon { color:var(--danger); margin-right:auto; }

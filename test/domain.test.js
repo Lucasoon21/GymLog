@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { finishPreview, renderPage, searchResults } from '../public/view.js';
+import { finishPreview, renderPage, searchResults, setEditor } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
@@ -165,4 +165,18 @@ test('mobile focus shows one exercise and keeps session totals', () => {
   assert.match(page,/Następne/);
   assert.doesNotMatch(page,/workout-notes|data-action="open-exercise"/);
   assert.match(renderPage(state,{ ...ui,focusKey:null },builtIn),/workout-notes/);
+});
+
+test('mobile editor defaults to the last result and keeps editing separate from adding', () => {
+  const { session } = recordedWorkout();
+  const row = session.exercises[0];
+  row.sets = [{ kg:42.5,reps:9,warmup:true,done:true }];
+  const edit = setEditor(row,0,'A < B');
+  assert.match(edit,/A &lt; B/);
+  assert.match(edit,/name="warmup" type="checkbox" checked/);
+  assert.doesNotMatch(edit,/delete-edited-set/);
+  const add = setEditor(row,1,'A');
+  assert.match(add,/value="42.5"/);
+  assert.match(add,/value="9"/);
+  assert.doesNotMatch(add,/checked|pozostanie zaliczona/);
 });

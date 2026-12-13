@@ -4,7 +4,7 @@ import {
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
-  action, button, dock, duration, finishPreview, fmt, historyResults, renderPage, restSeconds, searchResults, timer
+  action, button, dock, duration, finishPreview, fmt, historyResults, renderPage, restSeconds, searchResults, setEditor, timer
 } from './view.js';
 
 import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
@@ -681,6 +681,16 @@ const actions = {
     render();
     window.scrollTo(0,0);
   },
+  'edit-set': (key,index) => {
+    const row = findRow(key);
+    if (!row || index > row.sets.length || index >= MAX_SETS) return;
+    modal(row.sets[index] ? 'Edytuj serię ' + (index+1) : 'Dodaj serię',
+      setEditor(row,index,findExercise(row.id).name));
+  },
+  'delete-edited-set': (key,index) => {
+    dialog.close();
+    actions['remove-set'](key,index);
+  },
   'add-set': key => {
     const row = findRow(key);
     if (!row || row.sets.length >= MAX_SETS) return;
@@ -933,7 +943,31 @@ document.addEventListener('submit',event => {
   event.preventDefault();
   const values = new FormData(form);
   const get = name => String(values.get(name) ?? '').trim();
-  if (form.id === 'weekly-goal-form') {
+  if (form.id === 'set-form') {
+    const key = form.dataset.key;
+    const index = Number(form.dataset.index);
+    const kg = parseSetValue(get('kg'),'kg');
+    const reps = parseSetValue(get('reps'),'reps');
+    const error = form.querySelector('[role="alert"]');
+    if (kg === null || reps === null) {
+      error.hidden = false;
+      error.textContent = kg === null ? 'Podaj od 0 do 2000 kg, do dwóch miejsc po przecinku.' :
+        'Podaj liczbę całkowitą od 1 do 999.';
+      form.elements[kg === null ? 'kg' : 'reps'].focus();
+      return;
+    }
+    if (commit(data => {
+      const sets = data.active.exercises.find(row => row.key === key).sets;
+      sets[index] = { kg,reps,done:sets[index]?.done ?? false,warmup:values.has('warmup') };
+    })) {
+      dialog.close();
+      render();
+      focusSetType('edit-set',key,index);
+    } else {
+      error.hidden = false;
+      error.textContent = toast.textContent;
+    }
+  } else if (form.id === 'weekly-goal-form') {
     const goal = Number(get('count'));
     if (Number.isInteger(goal) && goal >= 1 && goal <= 99 && commit(data => { data.settings.weeklyGoal = goal; })) {
       dialog.close();

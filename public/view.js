@@ -290,7 +290,7 @@ function setType(set,index,actionName,key) {
     action(actionName,key,index) + '>' + (index+1) + (set.warmup ? ' R' : ' S') + '</button>';
 }
 
-function setTable(state, row, name) {
+function setTable(state, row, name, mobile = false) {
   const previousWork = lastSets(state.history,row.id);
   const previousWarmup = row.sets.some(set => set.warmup) ? lastSets(state.history,row.id,true) : [];
   let workIndex = 0;
@@ -312,8 +312,24 @@ function setTable(state, row, name) {
         ', powtórzenia" data-set="reps"' + attrs + ' value="' + (set.reps ?? '') + '"' + (set.done ? ' disabled' : '') + '>' +
         '<button type="button" class="icon check" aria-pressed="' + set.done + '" aria-label="' + (set.done ? 'Cofnij' : 'Zalicz') +
         ' serię ' + (index+1) + '" ' + action('toggle-set',row.key,index) + '>' + ic('check') + '</button>' +
-        iconButton('Usuń serię ' + (index+1),'close','remove-set',[row.key,index],row.sets.length === 1) + '</div>';
+        (mobile ? iconButton('Edytuj serię ' + (index+1),'edit','edit-set',[row.key,index]) :
+          iconButton('Usuń serię ' + (index+1),'close','remove-set',[row.key,index],row.sets.length === 1)) + '</div>';
     }).join('') + '</div>';
+}
+
+export function setEditor(row,index,name) {
+  const existing = row.sets[index];
+  const set = existing ?? row.sets.at(-1);
+  return '<form id="set-form" class="flow after" data-key="' + esc(row.key) + '" data-index="' + index + '">' +
+    '<p>' + esc(name) + '</p><div class="set-fields"><label>Ciężar (kg)<input name="kg" required inputmode="decimal" maxlength="8" value="' +
+    (set.kg ?? '') + '"></label><label>Powtórzenia<input name="reps" required inputmode="numeric" maxlength="3" value="' +
+    (set.reps ?? '') + '"></label></div>' +
+    '<label class="check-label"><input name="warmup" type="checkbox"' + (existing?.warmup ? ' checked' : '') +
+    '> Seria rozgrzewkowa</label>' +
+    (existing?.done ? '<small>Po zmianie seria pozostanie zaliczona.</small>' : '') +
+    '<p role="alert" hidden></p><div class="actions">' +
+    (existing && row.sets.length > 1 ? iconButton('Usuń serię','trash','delete-edited-set',[row.key,index]) : '') +
+    button('Anuluj','close-dialog') + '<button class="btn primary" type="submit">Zapisz serię</button></div></form>';
 }
 
 function thumbnail(id) {
@@ -348,8 +364,8 @@ function mobileExercise(state,ui,row,exercise,open,index) {
     '<button type="button" aria-label="Zwiększ liczbę serii" ' + action('add-set',row.key) +
     (count >= MAX_SETS ? ' disabled' : '') + '>+</button></div>' +
     button('Historia','exercise',[row.id,'trend'],'quiet','chart') + '</div>' +
-    setTable(state,row,exercise.name) +
-    (count < MAX_SETS ? button('Dodaj serię','add-set',[row.key],'quiet','plus') : '') + '</article>';
+    setTable(state,row,exercise.name,true) +
+    (count < MAX_SETS ? button('Dodaj serię','edit-set',[row.key,count],'quiet','plus') : '') + '</article>';
 }
 
 function workout(state, ui, find) {
