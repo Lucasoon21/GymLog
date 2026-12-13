@@ -262,7 +262,10 @@ function toggleSet(key,index) {
   if (commit(data => {
     const active = data.active;
     active.exercises.find(row => row.key === key).sets[index] = { ...current,done };
-    if (startRest) active.restUntil = Date.now() + rest*1000;
+    if (startRest) {
+      delete active.restPaused;
+      active.restUntil = Date.now() + rest*1000;
+    }
     if (done) {
       data.recent = [exerciseId,...data.recent.filter(id => id !== exerciseId)].slice(0,24);
     }
@@ -296,12 +299,21 @@ function finish() {
   },false);
 }
 
-function setRest(seconds) {
+function setRest(seconds, paused = false) {
   if (state.active?.pausedAt !== undefined) return;
-  if (commit(data => { data.active.restUntil = seconds > 0 ? Date.now() + seconds*1000 : null; })) {
+  if (commit(data => {
+    data.active.restUntil = seconds > 0 && !paused ? Date.now() + seconds*1000 : null;
+    if (paused && seconds > 0) data.active.restPaused = seconds;
+    else delete data.active.restPaused;
+  })) {
     restSeen = state.active.restUntil;
     unlockSound();
     updateDock();
+    if (dialog.open && dialog.querySelector('[data-rest-expanded]')) {
+      dialog.querySelector('[data-action="rest-toggle"]').textContent = paused ? 'Wznów' : 'Wstrzymaj';
+      dialog.querySelector('.rest-status').textContent = paused ? 'Wstrzymano' : 'Do następnej serii';
+      tick();
+    }
   }
 }
 
@@ -690,16 +702,20 @@ const actions = {
   },
   'workout-settings': settingsDialog,
   'exercise-rest': exerciseRestDialog,
-  'rest-detail': () => modal('Minutnik przerwy','<p class="expanded-clock mono" data-rest-expanded>' +
-    timer(restSeconds(state.active)) + '</p><div class="actions after">' +
-    button('−15 s','rest-add',[-15]) + button('+15 s','rest-add',[15]) +
-    button('Zakończ przerwę','rest-stop',[],'primary','check') + '</div>'),
+  'rest-detail': () => modal('Odpoczynek','<div class="rest-panel"><p class="eyebrow">Minutnik</p>' +
+    '<h2>Czas na przerwę</h2><p class="expanded-clock mono" data-rest-expanded>' +
+    timer(restSeconds(state.active)) + '</p><p class="rest-status">' +
+    (state.active.restPaused ? 'Wstrzymano' : 'Do następnej serii') + '</p><div class="rest-controls">' +
+    button('−15 s','rest-add',[-15]) + button(state.active.restPaused ? 'Wznów' : 'Wstrzymaj','rest-toggle',[],'primary') +
+    button('+15 s','rest-add',[15]) + '</div>' + button('Wróć do serii','close-dialog',[],'secondary full') +
+    button('Zakończ przerwę','rest-stop',[],'quiet') + '</div>'),
+  'rest-toggle': () => setRest(restSeconds(state.active),!state.active.restPaused),
   'rest-start': () => setRest(state.active.rest),
   'rest-stop': () => {
     setRest(0);
     if (dialog.open && dialog.querySelector('[data-rest-expanded]')) dialog.close();
   },
-  'rest-add': seconds => setRest(Math.min(MAX_REST,restSeconds(state.active)+seconds)),
+  'rest-add': seconds => setRest(Math.min(MAX_REST,restSeconds(state.active)+seconds),Boolean(state.active.restPaused)),
   finish,
   discard: () => confirm('Porzucić trening?','Utracisz wszystkie serie i notatki z bieżącej sesji.',
     'Porzuć trening',() => {

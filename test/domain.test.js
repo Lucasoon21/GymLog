@@ -119,3 +119,15 @@ test('Polish exercise search ignores accents and weeks start on Monday', () => {
   assert.equal(week[0].getDate(),7);
   assert.equal(week[6].getDate(),13);
 });
+
+test('paused rest survives backup but ends when pausing or saving a workout', () => {
+  const { state,session } = recordedWorkout();
+  state.active = session;
+  session.restPaused = 42;
+  assert.equal(parseBackup(JSON.stringify(state),builtInIds).active.restPaused,42);
+  assert.equal(snapshot(session).restPaused,undefined);
+  session.restPaused = 601;
+  assert.throws(() => parseBackup(JSON.stringify(state),builtInIds));
+  toggleWorkoutPause(session,3000);
+  assert.equal(session.restPaused,undefined);
+});

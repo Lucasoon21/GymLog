@@ -35,6 +35,8 @@ const sessionValid = session => session && id(session.id) && id(session.name) &&
   (session.planId === null || id(session.planId)) && date(session.startedAt) &&
   string(session.notes, 1000) && integer(session.rest, 0, MAX_REST) &&
   (session.restUntil === null || date(session.restUntil)) &&
+  (session.restPaused === undefined || (integer(session.restPaused,1,MAX_REST) &&
+    session.restUntil === null && session.pausedAt === undefined && session.endedAt === undefined)) &&
   (session.pausedAt === undefined || (date(session.pausedAt) && session.pausedAt >= session.startedAt)) &&
   (session.pausedMs === undefined || date(session.pausedMs)) &&
   list(session.exercises, exerciseValid) && unique(session.exercises, 'key');
@@ -164,6 +166,7 @@ export function toggleWorkoutPause(session, now = Date.now()) {
   } else {
     session.pausedAt = Math.max(session.startedAt,now);
     session.restUntil = null;
+    delete session.restPaused;
   }
 }
 
@@ -172,7 +175,7 @@ export function snapshot(session, endedAt = Date.now()) {
     ...exercise, sets: exercise.sets.filter(set => set.done).map(set => ({ ...set }))
   })).filter(exercise => exercise.sets.length);
   if (!exercises.length) return null;
-  const { pausedAt,...saved } = session;
+  const { pausedAt,restPaused,...saved } = session;
   const end = Math.max(endedAt,saved.startedAt);
   const pausedMs = Math.min(end-saved.startedAt,
     (saved.pausedMs ?? 0) + Math.max(0,end - (pausedAt ?? end)));

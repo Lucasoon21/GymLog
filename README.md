@@ -16,6 +16,8 @@ Alternatywnie wystarczy uruchomić `node server.mjs`. Port możesz zmienić zmie
 
 ## Pierwszy trening
 
+Dotknij czasu przerwy, aby otworzyć minutnik. **Wstrzymaj** zatrzymuje tylko przerwę, również po odświeżeniu. **Wróć do serii** zamyka ekran bez wyłączania minutnika.
+
 Na telefonie **Dzisiaj** pokazuje następny trening, tydzień i ostatni zapis. Wybierz **Zmień cel**, aby ustawić liczbę treningów na tydzień. Domyślny cel to 3. Zakładki **Treningi** i **Postępy** odpowiadają widokom **Plany** i **Progres** na komputerze.
 
 Podczas treningu na telefonie dotknij ćwiczenia, aby rozwinąć jego serie. Przycisk informacyjny otwiera technikę i historię serii, a menu z trzema kropkami pozwala ustawić przerwę lub usunąć ćwiczenie. Dotknij **Na żywo**, aby wstrzymać licznik.

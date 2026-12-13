@@ -9,7 +9,7 @@ const longDate = new Intl.DateTimeFormat('pl-PL', { dateStyle: 'medium' });
 export const fmt = value => format.format(value);
 export const timer = seconds => [Math.floor(seconds / 60), seconds % 60].map(n => String(n).padStart(2, '0')).join(':');
 export const duration = session => Math.floor(workoutElapsed(session) / 1000);
-export const restSeconds = session => Math.max(0, Math.ceil(((session?.restUntil ?? 0) - Date.now()) / 1000));
+export const restSeconds = session => session?.restPaused ?? Math.max(0, Math.ceil(((session?.restUntil ?? 0) - Date.now()) / 1000));
 export const action = (name, ...args) => 'data-action="' + name + '" data-args="' + esc(JSON.stringify(args)) + '"';
 export const button = (label, name, args = [], style = 'secondary', icon = '') =>
   '<button class="btn ' + style + '" type="button" ' + action(name, ...args) + '>' +
@@ -60,7 +60,7 @@ export function dock(state, ui) {
   const seconds = restSeconds(active);
   if (!active) return '';
   if (seconds) return '<button class="dock-detail grow" type="button" aria-label="Otwórz ekran przerwy" ' +
-    action('rest-detail') + '>' + square('clock') + '<span><strong>Przerwa</strong><small>Odpoczynek między seriami</small></span></button>' +
+    action('rest-detail') + '>' + square('clock') + '<span><strong>Przerwa</strong><small>' + (active.restPaused ? 'Wstrzymano' : 'Odpoczynek między seriami') + '</small></span></button>' +
     '<button type="button" class="mono rest-time" aria-label="Otwórz minutnik przerwy" ' + action('rest-detail') + ' data-rest-clock>' + timer(seconds) + '</button>' +
     '<button type="button" class="btn secondary" ' + action('rest-add',15) + '>+15 s</button>' +
     iconButton('Zakończ przerwę','close','rest-stop');
