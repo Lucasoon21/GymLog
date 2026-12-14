@@ -1,7 +1,7 @@
 import assert from 'node:assert/strict';
 import test from 'node:test';
 import { builtIn, builtInIds } from '../public/catalog.js';
-import { finishPreview, installationPanel, renderPage, restAlertPanel, searchResults, setEditor } from '../public/view.js';
+import { finishPreview, installationPanel, leaveWorkout, renderPage, restAlertPanel, searchResults, setEditor } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
   personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
@@ -206,4 +206,15 @@ test('timer alerts require explicit opt-in and explain blocked permission', () =
   assert.match(restAlertPanel({restPermission:'denied'}),/zablokowane/);
   assert.match(restAlertPanel({restPermission:'granted',restAlerts:false}),/enable-alerts/);
   assert.match(restAlertPanel({restPermission:'granted',restAlerts:true}),/disable-alerts/);
+});
+
+test('mobile exit offers a resume path and explains running and paused time', () => {
+  const { session } = recordedWorkout();
+  session.name = '<Góra>';
+  const sheet = leaveWorkout(session);
+  assert.match(sheet,/&lt;Góra&gt;<\/strong> · 1 seria/);
+  assert.match(sheet,/nadal liczony/);
+  for (const action of ['close-dialog','keep-workout','discard']) assert.ok(sheet.includes(action));
+  toggleWorkoutPause(session,2000);
+  assert.match(leaveWorkout(session),/pozostanie wstrzymany/);
 });

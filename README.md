@@ -46,6 +46,8 @@ Otwórz `https://192.168.1.223:4443/` z odpowiednim adresem. Jeśli przeglądark
 
 Mobilne przejścia między widokami i animacje okien respektują systemowe ustawienie ograniczenia ruchu.
 
+Strzałka w lewym górnym rogu treningu na telefonie otwiera okno wyjścia. **Zapisz i wyjdź** zachowuje aktywną sesję. Jeśli chcesz zatrzymać czas, przed wyjściem dotknij **Na żywo**. Odrzucenie treningu wymaga dodatkowego potwierdzenia.
+
 Dotknij czasu przerwy, aby otworzyć minutnik. **Wstrzymaj** zatrzymuje tylko przerwę, również po odświeżeniu. **Wróć do serii** zamyka ekran bez wyłączania minutnika.
 
 W **Dzisiaj → Własny trening → Rozpocznij** wybierzesz inny szablon lub pustą sesję. Dotknięcie nazwy gotowego szablonu na tym ekranie rozpoczyna trening. W zakładce **Treningi** nazwa otwiera edytor.

@@ -4,7 +4,7 @@ import {
   normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
-  action, button, dock, duration, finishPreview, fmt, historyResults, installationPanel, renderPage, restAlertPanel, restSeconds, searchResults, setEditor, timer
+  action, button, dock, duration, finishPreview, fmt, historyResults, installationPanel, leaveWorkout, renderPage, restAlertPanel, restSeconds, searchResults, setEditor, timer
 } from './view.js';
 
 import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
@@ -803,6 +803,11 @@ const actions = {
   },
   'rest-add': seconds => setRest(Math.min(MAX_REST,restSeconds(state.active)+seconds),Boolean(state.active.restPaused)),
   finish,
+  'leave-workout': () => modal('Opuścić trening?',leaveWorkout(state.active)),
+  'keep-workout': () => {
+    dialog.close();
+    navigate('home');
+  },
   discard: () => confirm('Porzucić trening?','Utracisz wszystkie serie i notatki z bieżącej sesji.',
     'Porzuć trening',() => {
       if (commit(data => { data.active = null; })) { ui.focusKey = null; show('home'); }

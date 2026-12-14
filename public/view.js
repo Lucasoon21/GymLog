@@ -374,6 +374,16 @@ function mobileExercise(state,ui,row,exercise,open,index) {
     (count < MAX_SETS ? button('Dodaj serię','edit-set',[row.key,count],'quiet','plus') : '') + '</article>';
 }
 
+export function leaveWorkout(session) {
+  const count = sessionStats(session).count;
+  const status = session.pausedAt === undefined ? 'Czas treningu będzie nadal liczony.' : 'Trening pozostanie wstrzymany.';
+  return '<p><strong>' + esc(session.name) + '</strong> · ' + seriesCount(count) + '</p>' +
+    '<p>Po wyjściu możesz wrócić do sesji z ekranu Dzisiaj. ' + status + '</p>' +
+    '<div class="flow after">' + button('Zostań','close-dialog',[],'secondary full') +
+    button('Zapisz i wyjdź','keep-workout',[],'primary full','check') +
+    button('Odrzuć trening','discard',[],'danger full','trash') + '</div>';
+}
+
 function workout(state, ui, find) {
   const active = state.active;
   if (!active) return heading('Trening') + empty('logo','Brak aktywnego treningu','Wybierz plan lub rozpocznij trening dowolny.',
@@ -385,7 +395,7 @@ function workout(state, ui, find) {
   const paused = active.pausedAt !== undefined;
   const open = cards.find(row => row.key === ui.openExercise) ?? cards[0];
   const focused = ui.mobile && focus;
-  const mobileHeader = '<header class="spread phone-top">' + iconButton('Zapisz i wyjdź','back','go',['home']) +
+  const mobileHeader = '<header class="spread phone-top">' + iconButton('Opuść trening','back','leave-workout') +
     '<div class="actions">' + (open ? iconButton(focus ? 'Wyjdź z trybu skupienia' : 'Tryb skupienia','focus','focus',[focus ? null : open.key]) : '') +
     iconButton('Ustawienia treningu','settings','workout-settings') + button('Zakończ','finish',[],'primary') + '</div></header>' +
     '<div class="spread"><div><div class="eyebrow">' + (paused ? 'Trening wstrzymany' : focus ? 'Tryb skupienia' : 'W trakcie treningu') +
