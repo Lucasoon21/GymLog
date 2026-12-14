@@ -719,14 +719,29 @@ const actions = {
     }
   },
   'move-workout': (index,offset) => {
-    if (commit(data => { reorder(data.active.exercises,index,offset); })) render();
+    if (!commit(data => { reorder(data.active.exercises,index,offset); })) return;
+    render();
+    if (ui.reordering) {
+      const moved = root.querySelectorAll('.reorder-list article')[index+offset];
+      const buttons = moved.querySelectorAll('button');
+      const control = buttons[offset === 1 ? 1 : 0];
+      (control.disabled ? moved.querySelector('button:enabled') : control)?.focus({ preventScroll:true });
+      moved.scrollIntoView({ block:'nearest' });
+    }
   },
   'open-exercise': key => {
     ui.openExercise = key;
     render();
     root.querySelector('.expanded-exercise')?.scrollIntoView({ block:'nearest' });
   },
-  'reorder-mode': () => { ui.reordering = !ui.reordering; render(); },
+  'reorder-mode': () => {
+    ui.reordering = !ui.reordering;
+    if (ui.reordering && !findRow(ui.openExercise)) ui.openExercise = state.active.exercises[0].key;
+    render();
+    window.scrollTo(0,0);
+    root.querySelector('#main')?.focus({ preventScroll:true });
+    if (!ui.reordering) root.querySelector('.expanded-exercise')?.scrollIntoView({ block:'nearest' });
+  },
   focus: key => {
     ui.openExercise = key ?? ui.focusKey;
     ui.focusKey = key;
@@ -1192,6 +1207,7 @@ if ('serviceWorker' in navigator && window.isSecureContext && location.protocol 
 
 phone?.addEventListener('change',event => {
   ui.mobile = event.matches;
+  if (!ui.mobile) ui.reordering = false;
   if (['home','workout','exercise','plans','choose','settings','editor','search','progress','history','summary'].includes(ui.page)) render();
 });
 render();

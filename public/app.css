@@ -658,3 +658,7 @@ main[data-page="choose"] .row > svg:last-child { color:var(--accent); width:20px
 
 #rest-alerts { border-top:1px solid var(--line); padding-top:16px; }
 #rest-alerts .btn { white-space:normal; }
+
+.reorder-list article { scroll-margin-block:12px 92px; }
+.reorder-list article + article { border-top:1px solid var(--line); }
+.reorder-list article:focus-within { background:var(--raised); }

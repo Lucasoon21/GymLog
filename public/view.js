@@ -344,15 +344,23 @@ function thumbnail(id) {
     muscleMap(info,info.zones.every(zone => backZones.has(zone))) + '</span>' : square('logo');
 }
 
-function mobileExercise(state,ui,row,exercise,open,index) {
+function reorderWorkout(active,find) {
+  return phoneBack('Kolejność ćwiczeń','reorder-mode') + phoneTitle('Trening','Zmień kolejność') +
+    '<div class="card rows reorder-list">' + active.exercises.map((row,index) => {
+      const exercise = find(row.id);
+      return '<article class="compact-row">' + thumbnail(row.id) +
+        '<span class="grow"><strong>' + esc(exercise.name) + '</strong><small>' +
+        (index+1) + ' z ' + active.exercises.length + ' · ' + seriesCount(row.sets.length) + '</small></span>' +
+        iconButton('Przesuń wyżej: ' + exercise.name,'up','move-workout',[index,-1],index === 0) +
+        iconButton('Przesuń niżej: ' + exercise.name,'down','move-workout',[index,1],index === active.exercises.length-1) +
+        '</article>';
+    }).join('') + '</div>' + button('Gotowe','reorder-mode',[],'primary full after','check');
+}
+
+function mobileExercise(state,row,exercise,open) {
   const label = thumbnail(row.id) + '<span class="grow"><strong>' + esc(exercise.name) + '</strong><small>' +
     esc(exercise.group + ' · ' + exercise.equipment) + '</small></span>';
   const count = row.sets.length;
-  if (ui.reordering) {
-    return '<article class="card compact-row">' + label +
-      iconButton('Przesuń wyżej','up','move-workout',[index,-1],index === 0) +
-      iconButton('Przesuń niżej','down','move-workout',[index,1],index === state.active.exercises.length-1) + '</article>';
-  }
   if (!open) {
     return '<button type="button" class="card compact-row" ' + action('open-exercise',row.key) + '>' + label +
       '<span class="pill mono">' + row.sets.filter(set => set.done).length + '/' + count + '</span></button>';
@@ -388,6 +396,7 @@ function workout(state, ui, find) {
   const active = state.active;
   if (!active) return heading('Trening') + empty('logo','Brak aktywnego treningu','Wybierz plan lub rozpocznij trening dowolny.',
     button('Rozpocznij','start',[null],'primary','play'));
+  if (ui.mobile && ui.reordering) return reorderWorkout(active,find);
   const stats = sessionStats(active);
   const focusIndex = active.exercises.findIndex(row => row.key === ui.focusKey);
   const focus = ui.focusKey !== null && focusIndex !== -1;
@@ -416,12 +425,11 @@ function workout(state, ui, find) {
       (focusIndex+1 < active.exercises.length ? button('Następne','focus',[active.exercises[focusIndex+1].key],'quiet','arrow') :
         button('Wszystkie','focus',[null],'quiet','plan')) + '</header>' :
     section('Ćwiczenia',ui.mobile ? (!focus && cards.length > 1 ?
-      button(ui.reordering ? 'Gotowe' : 'Zmień kolejność','reorder-mode',[],'quiet') : '') :
+      button('Zmień kolejność','reorder-mode',[],'quiet') : '') :
       button('Dodaj','search',['workout'],'secondary','plus'))) +
-    (cards.length ? '<div class="flow">' + cards.map(row => {
+    (cards.length ? '<div class="flow">' + cards.map((row,index) => {
       const exercise = find(row.id);
-      const index = active.exercises.indexOf(row);
-      if (ui.mobile) return mobileExercise(state,ui,row,exercise,row === open,index);
+      if (ui.mobile) return mobileExercise(state,row,exercise,row === open);
       return '<article class="card exercise-card"><header class="spread wrap"><div class="exercise-title">' +
         square('logo') + '<div><button type="button" class="title-button" ' + action('exercise',row.id,'technique') + '>' +
         esc(exercise.name) + '</button><small>' + esc(exercise.group + ' · ' + exercise.equipment) +

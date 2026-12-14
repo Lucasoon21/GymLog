@@ -218,3 +218,14 @@ test('mobile exit offers a resume path and explains running and paused time', ()
   toggleWorkoutPause(session,2000);
   assert.match(leaveWorkout(session),/pozostanie wstrzymany/);
 });
+
+test('mobile reorder screen lists all exercises with bounded moves and no set inputs', () => {
+  const { state,session } = recordedWorkout();
+  state.active = session;
+  const page = renderPage(state,{mobile:true,page:'workout',reordering:true},builtIn);
+  assert.match(page,/Kolejność ćwiczeń/);
+  assert.equal(page.match(/data-action="move-workout"/g).length,10);
+  assert.equal(page.match(/data-action="move-workout"[^>]+ disabled/g).length,2);
+  assert.doesNotMatch(page,/data-set=|workout-notes/);
+  assert.match(page,/Gotowe/);
+});
