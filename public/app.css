@@ -662,3 +662,14 @@ main[data-page="choose"] .row > svg:last-child { color:var(--accent); width:20px
 .reorder-list article { scroll-margin-block:12px 92px; }
 .reorder-list article + article { border-top:1px solid var(--line); }
 .reorder-list article:focus-within { background:var(--raised); }
+
+.record-notice { display:flex; align-items:center; gap:10px; padding:12px; margin-top:12px; border:1px solid #506e43; border-radius:12px; background:#212f20; font-size:13px; overflow-wrap:anywhere; }
+.record-notice svg { width:22px; height:22px; flex:none; }
+.record-notice :is(svg,strong,b) { color:var(--accent); }
+.record-notice b { white-space:nowrap; }
+
+@media (max-width:700px) {
+  .set.pr > .mono:first-child { position:relative; }
+  .set.pr .set-type { padding-bottom:12px; width:100%; }
+  .set.pr .pr-icon { position:absolute; pointer-events:none; bottom:1px; left:50%; transform:translateX(-50%); margin:0; display:flex; }
+}

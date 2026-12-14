@@ -1,10 +1,10 @@
 import { builtIn, builtInIds, esc, ic, motionArt, technique } from './catalog.js';
 import {
-  blankState, exerciseRest, isWorkingSet, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
-  normalize, parseBackup, personalBest, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
+  blankState, exerciseRest, loadState, MAX_REST, MAX_SETS, MAX_WEIGHT, newExercise, newSession,
+  normalize, parseBackup, planFrom, scheduledWeek, sessionStats, snapshot, STORAGE_KEY, toggleWorkoutPause, uid
 } from './domain.js';
 import {
-  action, button, dock, duration, finishPreview, fmt, historyResults, installationPanel, leaveWorkout, renderPage, restAlertPanel, restSeconds, searchResults, setEditor, timer
+  action, button, dock, duration, finishPreview, historyResults, installationPanel, leaveWorkout, renderPage, restAlertPanel, restSeconds, searchResults, setEditor, timer
 } from './view.js';
 
 import { dateInput, editedWorkout, filteredHistory, historyCsv, historyExercise, parseSetValue, reminderCalendar } from './journal.js';
@@ -306,9 +306,6 @@ function toggleSet(key,index) {
   }
   const row = findRow(key);
   const exerciseId = row.id;
-  const best = personalBest(state.history,exerciseId);
-  const liveBest = Math.max(0,...state.active.exercises.filter(row => row.id === exerciseId)
-    .flatMap(row => row.sets.filter(set => set.done && isWorkingSet(set)).map(set => set.kg)));
   const rest = exerciseRest(state.active,row);
   const startRest = done && state.settings.autoRest && rest > 0 && state.active.pausedAt === undefined;
   if (commit(data => {
@@ -325,16 +322,13 @@ function toggleSet(key,index) {
     if (startRest) restSeen = state.active.restUntil;
     unlockSound();
     render();
-    if (done && isWorkingSet(current) && best > 0 && current.kg > Math.max(best,liveBest)) {
-      notify('Nowy rekord · ' + fmt(current.kg) + ' kg');
-    }
   }
 }
 
 function finish() {
   if (ui.mobile) {
     confirmed = saveWorkout;
-    modal('Podsumowanie',finishPreview(state.active,findExercise));
+    modal('Podsumowanie',finishPreview(state.active,findExercise,state.history));
     dialog.scrollTop = 0;
     return;
   }

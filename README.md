@@ -46,6 +46,8 @@ Otwórz `https://192.168.1.223:4443/` z odpowiednim adresem. Jeśli przeglądark
 
 Mobilne przejścia między widokami i animacje okien respektują systemowe ustawienie ograniczenia ruchu.
 
+Po pobiciu poprzedniego rekordu ciężaru zobaczysz nazwę ćwiczenia, wynik i różnicę w kilogramach. GymLog uwzględnia najcięższą zaliczoną serię roboczą danego ćwiczenia w całej sesji. Pierwszy wynik stanowi punkt odniesienia. Podsumowanie porównuje wynik z wcześniejszymi treningami.
+
 **Zmień kolejność** otwiera listę ćwiczeń bieżącej sesji. Strzałki przenoszą ćwiczenie wraz z jego seriami. Zmiany zapisują się od razu i nie modyfikują szablonu. **Gotowe** przywraca widok treningu.
 
 Strzałka w lewym górnym rogu treningu na telefonie otwiera okno wyjścia. **Zapisz i wyjdź** zachowuje aktywną sesję. Jeśli chcesz zatrzymać czas, przed wyjściem dotknij **Na żywo**. Odrzucenie treningu wymaga dodatkowego potwierdzenia.

@@ -1,5 +1,5 @@
 import { ic, esc, technique, muscleMap, diagram, motionArt, backZones } from './catalog.js';
-import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, personalBest, scheduledWeek, sessionStats, volumePeriods, workoutElapsed } from './domain.js';
+import { currentWeek, dayKey, exerciseHistory, exerciseSummaries, isWorkingSet, lastSets, MAX_REPS, MAX_REST, MAX_SETS, MAX_WEIGHT, normalize, sessionRecords, scheduledWeek, sessionStats, volumePeriods, workoutElapsed } from './domain.js';
 
 import { dateInput, filteredHistory } from './journal.js';
 
@@ -296,19 +296,26 @@ function setType(set,index,actionName,key) {
     action(actionName,key,index) + '>' + (index+1) + (set.warmup ? ' R' : ' S') + '</button>';
 }
 
-function setTable(state, row, name, mobile = false) {
+function recordNotice(records,find) {
+  if (!records.size) return '';
+  return '<div class="record-notice" role="status">' + ic('trophy') + '<div><strong>' +
+    (records.size === 1 ? 'Nowy rekord!' : 'Nowe rekordy!') + '</strong>' +
+    Array.from(records,([id,record]) => '<div>' + esc(find(id).name) + ' · <b>' +
+      fmt(record.kg) + ' kg</b> (+' + fmt(record.kg-record.previous) + ' kg)</div>').join('') + '</div></div>';
+}
+
+function setTable(state, row, name, records, mobile = false) {
   const previousWork = lastSets(state.history,row.id);
   const previousWarmup = row.sets.some(set => set.warmup) ? lastSets(state.history,row.id,true) : [];
   let workIndex = 0;
   let warmupIndex = 0;
-  const best = personalBest(state.history,row.id);
-  const peak = Math.max(...row.sets.filter(set => set.done && isWorkingSet(set)).map(set => set.kg), 0);
+  const record = records.get(row.id);
   return '<div class="set-table"><div class="set table-head" aria-hidden="true"><span>Seria</span><span>Ostatnio</span>' +
     '<span>kg</span><span>Powt.</span><span></span><span></span></div>' +
     row.sets.map((set,index) => {
       const attrs = ' data-key="' + esc(row.key) + '" data-index="' + index + '"';
       const last = set.warmup ? previousWarmup[warmupIndex++] : previousWork[workIndex++];
-      const pr = best > 0 && set.done && isWorkingSet(set) && set.kg === peak && peak > best;
+      const pr = record && set.done && isWorkingSet(set) && set.kg === record.kg;
       return '<div class="set' + (set.done ? ' checked' : '') + (pr ? ' pr' : '') + '"><span class="mono">' +
         setType(set,index,'workout-set-type',row.key) + (pr ? '<span title="Nowy rekord" class="pr-icon">' + ic('trophy') + '</span>' : '') +
         '</span><span class="previous mono">' + (last ? fmt(last.kg) + ' × ' + last.reps : '—') + '</span>' +
@@ -357,7 +364,7 @@ function reorderWorkout(active,find) {
     }).join('') + '</div>' + button('Gotowe','reorder-mode',[],'primary full after','check');
 }
 
-function mobileExercise(state,row,exercise,open) {
+function mobileExercise(state,row,exercise,open,records) {
   const label = thumbnail(row.id) + '<span class="grow"><strong>' + esc(exercise.name) + '</strong><small>' +
     esc(exercise.group + ' · ' + exercise.equipment) + '</small></span>';
   const count = row.sets.length;
@@ -378,7 +385,7 @@ function mobileExercise(state,row,exercise,open) {
     '<button type="button" aria-label="Zwiększ liczbę serii" ' + action('add-set',row.key) +
     (count >= MAX_SETS ? ' disabled' : '') + '>+</button></div>' +
     button('Historia','exercise',[row.id,'trend'],'quiet','chart') + '</div>' +
-    setTable(state,row,exercise.name,true) +
+    setTable(state,row,exercise.name,records,true) +
     (count < MAX_SETS ? button('Dodaj serię','edit-set',[row.key,count],'quiet','plus') : '') + '</article>';
 }
 
@@ -398,6 +405,7 @@ function workout(state, ui, find) {
     button('Rozpocznij','start',[null],'primary','play'));
   if (ui.mobile && ui.reordering) return reorderWorkout(active,find);
   const stats = sessionStats(active);
+  const records = sessionRecords(active,state.history);
   const focusIndex = active.exercises.findIndex(row => row.key === ui.focusKey);
   const focus = ui.focusKey !== null && focusIndex !== -1;
   const cards = focus ? [active.exercises[focusIndex]] : active.exercises;
@@ -416,6 +424,7 @@ function workout(state, ui, find) {
     button('Ustawienia','workout-settings',[],'secondary','settings') + button('Zakończ','finish',[],'primary','check') + '</div>')) +
     metrics(metric('Czas', '<span class="mono" data-workout-clock>' + timer(duration(active)) + '</span>'),
       metric('Serie',stats.count + ' / ' + stats.target),metric('Objętość',fmt(stats.volume),' kg')) +
+    recordNotice(focused ? new Map([...records].filter(([id]) => id === open.id)) : records,find) +
     (focus && !ui.mobile ? '<div class="spread after">' + button('Wszystkie ćwiczenia','focus',[null],'secondary','back') +
       '<div class="actions">' + iconButton('Poprzednie ćwiczenie','up','focus',[active.exercises[focusIndex-1]?.key ?? null],focusIndex === 0) +
       iconButton('Następne ćwiczenie','down','focus',[active.exercises[focusIndex+1]?.key ?? null],focusIndex === active.exercises.length-1) + '</div></div>' : '') +
@@ -429,7 +438,7 @@ function workout(state, ui, find) {
       button('Dodaj','search',['workout'],'secondary','plus'))) +
     (cards.length ? '<div class="flow">' + cards.map((row,index) => {
       const exercise = find(row.id);
-      if (ui.mobile) return mobileExercise(state,row,exercise,row === open);
+      if (ui.mobile) return mobileExercise(state,row,exercise,row === open,records);
       return '<article class="card exercise-card"><header class="spread wrap"><div class="exercise-title">' +
         square('logo') + '<div><button type="button" class="title-button" ' + action('exercise',row.id,'technique') + '>' +
         esc(exercise.name) + '</button><small>' + esc(exercise.group + ' · ' + exercise.equipment) +
@@ -438,7 +447,7 @@ function workout(state, ui, find) {
         (!focus ? iconButton('Skup się na ćwiczeniu','focus','focus',[row.key]) +
         iconButton('Przesuń wyżej','up','move-workout',[index,-1],index === 0) +
         iconButton('Przesuń niżej','down','move-workout',[index,1],index === active.exercises.length-1) : '') +
-        iconButton('Usuń ćwiczenie','trash','remove-exercise',[row.key]) + '</div></header>' + setTable(state,row,exercise.name) +
+        iconButton('Usuń ćwiczenie','trash','remove-exercise',[row.key]) + '</div></header>' + setTable(state,row,exercise.name,records) +
         '<div class="actions after">' + (row.sets.length < MAX_SETS ? button('Dodaj serię','add-set',[row.key],'quiet','plus') : '') +
         button(row.rest == null ? 'Ustaw przerwę' : 'Przerwa: ' + row.rest + ' s','exercise-rest',[row.key],'quiet','clock') +
         button('Progres ćwiczenia','exercise',[row.id,'trend'],'quiet','chart') + '</div></article>';
@@ -556,7 +565,7 @@ function historyEditor(state, ui, find) {
     'Zapisz trening</button></form>';
 }
 
-function sessionOverview(session,find,preview = false) {
+function sessionOverview(session,find,history,preview = false) {
   const stats = sessionStats(session);
   const rows = session.exercises.filter(row => row.sets.some(set => set.done));
   const time = timer(duration(session));
@@ -564,6 +573,7 @@ function sessionOverview(session,find,preview = false) {
     phoneTitle(preview ? 'Zakończenie treningu' : longDate.format(session.endedAt),session.name) +
     metrics(metric('Czas',preview ? '<span class="mono" data-preview-clock>' + time + '</span>' : time),
       metric('Serie',stats.count),metric('Objętość',fmt(stats.volume),' kg')) +
+    recordNotice(sessionRecords(session,history),find) +
     (stats.count < stats.target ? '<p class="after">' + (stats.count ?
       'Do historii trafią tylko zaliczone serie. Pominięte serie: ' + (stats.target-stats.count) :
       'Zalicz przynajmniej jedną serię, aby zapisać trening.') + '</p>' : '') +
@@ -577,8 +587,8 @@ function sessionOverview(session,find,preview = false) {
     (session.notes ? '<div class="card note after"><h2>Notatka</h2><p>' + esc(session.notes) + '</p></div>' : '') + '</div>';
 }
 
-export function finishPreview(session,find) {
-  return sessionOverview(session,find,true) + '<div class="flow after">' +
+export function finishPreview(session,find,history = []) {
+  return sessionOverview(session,find,history,true) + '<div class="flow after">' +
     (session.exercises.some(row => row.sets.some(set => set.done)) ?
       button('Zapisz trening','confirm',[],'primary full','check') : '') +
     button('Wróć do treningu','close-dialog',[],'secondary full','back') + '</div>';
@@ -589,13 +599,14 @@ function summary(state, ui, find, catalog) {
   if (!session) return history(state,ui,catalog);
   if (ui.mobile) return phoneBack('Podsumowanie','summary-back',
     iconButton('Usuń trening','trash','delete-history',[session.id])) +
-    sessionOverview(session,find) + '<div class="flow after">' +
+    sessionOverview(session,find,state.history) + '<div class="flow after">' +
     button('Powtórz trening','repeat',[session.id],'primary full','play') +
     button('Zapisz jako plan','save-template',[session.id],'secondary full','copy') +
     button('Edytuj trening','edit-history',[session.id],'secondary full','settings') + '</div>';
   const stats = sessionStats(session);
   return heading(session.name,longDate.format(session.endedAt),button(ui.stack.at(-1)?.page === 'schedule' ? 'Harmonogram' : 'Historia','summary-back',[],'secondary','back')) +
     metrics(metric('Czas', timer(duration(session))),metric('Serie', stats.count),metric('Objętość',fmt(stats.volume),' kg')) +
+    recordNotice(sessionRecords(session,state.history),find) +
     section('Zapisane serie') + '<div class="flow">' + session.exercises.map(row =>
     '<article class="card exercise-card"><div class="spread"><h2>' + esc(find(row.id).name) + '</h2>' +
     button('Progres','exercise',[row.id,'trend'],'quiet','chart') + '</div>' + seriesList(row.sets) + '</article>').join('') +

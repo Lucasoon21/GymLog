@@ -218,6 +218,32 @@ export function exerciseHistory(history, exerciseId) {
   }).sort((a, b) => a.end - b.end);
 }
 
+// Compare the heaviest completed work set across all blocks of each exercise.
+export function sessionRecords(session,history) {
+  const records = new Map();
+  for (const row of session.exercises) {
+    for (const set of row.sets) {
+      if (!set.done || !isWorkingSet(set) || set.kg <= (records.get(row.id)?.kg ?? 0)) continue;
+      records.set(row.id,{ kg:set.kg,previous:0 });
+    }
+  }
+  if (!records.size) return records;
+  for (const prior of history) {
+    if (session.endedAt != null && prior.endedAt >= session.endedAt) continue;
+    for (const row of prior.exercises) {
+      const record = records.get(row.id);
+      if (!record) continue;
+      for (const set of row.sets) {
+        if (set.done && isWorkingSet(set)) record.previous = Math.max(record.previous,set.kg);
+      }
+    }
+  }
+  for (const [id,{ kg,previous }] of records) {
+    if (!previous || kg <= previous) records.delete(id);
+  }
+  return records;
+}
+
 export function personalBest(history, exerciseId) {
   let best = 0;
   for (const session of history) {

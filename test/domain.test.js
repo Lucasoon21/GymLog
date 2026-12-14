@@ -4,7 +4,7 @@ import { builtIn, builtInIds } from '../public/catalog.js';
 import { finishPreview, installationPanel, leaveWorkout, renderPage, restAlertPanel, searchResults, setEditor } from '../public/view.js';
 import {
   blankState, currentWeek, exerciseHistory, exerciseSummaries, lastSets, newSession, normalize, parseBackup,
-  personalBest, planFrom, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
+  personalBest, planFrom, sessionRecords, sessionStats, snapshot, toggleWorkoutPause, volumePeriods, workoutElapsed
 } from '../public/domain.js';
 
 function recordedWorkout(start = 1000) {
@@ -228,4 +228,28 @@ test('mobile reorder screen lists all exercises with bounded moves and no set in
   assert.equal(page.match(/data-action="move-workout"[^>]+ disabled/g).length,2);
   assert.doesNotMatch(page,/data-set=|workout-notes/);
   assert.match(page,/Gotowe/);
+});
+
+test('records compare all blocks, ignore warmups and later sessions, and reflect corrections', () => {
+  const { state,session,saved } = recordedWorkout();
+  const row = session.exercises[0];
+  row.sets[0].kg = 75;
+  session.exercises.push({ ...row,key:'second',sets:[
+    { kg:80,reps:5,done:true },{ kg:100,reps:3,done:true,warmup:true },{ kg:110,reps:1,done:false }
+  ] });
+  assert.equal(sessionRecords(session,[]).size,0);
+  assert.deepEqual(sessionRecords(session,[saved]).get(row.id),{kg:80,previous:72.5});
+  state.active = session;
+  state.history = [saved];
+  const html = renderPage(state,{page:'workout',mobile:false},builtIn);
+  assert.equal(html.match(/class="pr-icon"/g).length,1);
+  assert.match(html,/80 kg<\/b> \(\+7,5 kg\)/);
+  session.exercises.at(-1).sets[0].done = false;
+  assert.equal(sessionRecords(session,[saved]).get(row.id).kg,75);
+  const result = snapshot(session,60000);
+  const later = snapshot(session,70000);
+  later.exercises[0].sets[0].kg = 120;
+  assert.equal(sessionRecords(result,[later,result,saved]).get(row.id).kg,75);
+  row.sets[0].kg = 72.5;
+  assert.equal(sessionRecords(session,[saved]).size,0);
 });
